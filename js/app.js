@@ -58,13 +58,18 @@ function page() {
   }
 }
 
+function updateBar() {
+  if (!S.ui.updateReady) return '';
+  return html`<button class="update-bar" @click=${() => location.reload()}>A new version of the app is ready. <b>Tap to update</b></button>`;
+}
+
 function view() {
   if (!S.ready) return html`<div class="login" style="justify-content:center;align-items:center"><img class="app-art" src="assets/app-art.jpg" alt="Loading Wilmot Thunder Stats" style="width:240px;position:relative;z-index:1"></div>${chrome()}`;
   if (S.fatal) return html`<main class="page" style="padding-top:60px"><h1>Can't connect</h1><p class="muted">${S.fatal}</p><button class="btn" @click=${() => location.reload()}>Try again</button></main>`;
   if (!S.session) return html`${S.ui.setup ? setupView(onJoined) : loginView(onJoined)}${chrome()}`;
   const needsPick = !isStaff() && !(S.session.players || []).length && !S.ui.skipPick && S.data.players.length && !localStorage.getItem('wt-skip-pick');
   if (needsPick) return html`${pickPlayersView(() => { localStorage.setItem('wt-skip-pick', '1'); })}${chrome()}`;
-  return html`<div class="shell">${page()}</div>${chatBanner()}${chrome()}`;
+  return html`<div class="shell">${page()}</div>${chatBanner()}${updateBar()}${chrome()}`;
 }
 
 async function start() {
@@ -87,3 +92,22 @@ start();
 if ('serviceWorker' in navigator && location.protocol === 'https:') {
   navigator.serviceWorker.register('sw.js').catch(() => {});
 }
+
+// Spot a newer version of the app (each GitHub publish writes version.json) and offer a refresh.
+let loadedVersion = null;
+async function checkVersion() {
+  try {
+    const r = await fetch(`version.json?t=${Date.now()}`, { cache: 'no-store' });
+    if (!r.ok) return;
+    const { v } = await r.json();
+    if (!loadedVersion) { loadedVersion = v; return; }
+    if (v !== loadedVersion && !S.ui.updateReady) {
+      S.ui.updateReady = true;
+      navigator.serviceWorker?.getRegistration().then((reg) => reg?.update()).catch(() => {});
+      render();
+    }
+  } catch { /* offline */ }
+}
+checkVersion();
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') checkVersion(); });
+setInterval(checkVersion, 5 * 60 * 1000);

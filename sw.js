@@ -1,13 +1,15 @@
 // Network-first service worker: always tries for fresh files, falls back to the
 // last copy so the app still opens at a field with no signal.
-const CACHE = 'thunder-v2';
+const CACHE = 'thunder-v3';
 self.addEventListener('install', () => self.skipWaiting());
 self.addEventListener('activate', (e) => e.waitUntil(self.clients.claim()));
 self.addEventListener('fetch', (e) => {
   const url = new URL(e.request.url);
   if (e.request.method !== 'GET' || url.origin !== location.origin) return;
+  // Always check the server for a newer file (skip the phone's 10-minute HTTP cache)
+  const req = e.request.mode === 'navigate' ? e.request : new Request(e.request, { cache: 'no-cache' });
   e.respondWith(
-    fetch(e.request)
+    fetch(req)
       .then((res) => { const copy = res.clone(); caches.open(CACHE).then((c) => c.put(e.request, copy)); return res; })
       .catch(() => caches.match(e.request).then((r) => r || caches.match('./index.html'))),
   );
