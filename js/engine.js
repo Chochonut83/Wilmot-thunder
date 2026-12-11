@@ -32,7 +32,7 @@ export const RESULTS = {
 export const RUN_KINDS = {
   SB: 'Stolen base', CS: 'Caught stealing', PK: 'Picked off', WP: 'Wild pitch',
   PB: 'Passed ball', BK: 'Illegal pitch', E: 'Advance on error', DI: 'Defensive indifference',
-  ADV: 'Advance', OUT: 'Runner out',
+  ADV: 'Advanced on the play', OUT: 'Runner out',
 };
 
 const other = (side) => (side === 'us' ? 'them' : 'us');
@@ -155,6 +155,7 @@ function applyMoves(s, moves, opts = {}) {
       if (!runner) continue;
     }
     if (mv.e) runner = { ...runner, unearned: true };
+    runner = { ...runner, adv: !!mv.adv };
     if (runner.id && mv.to !== mv.from) (s.lastMoves ||= []).push({ id: runner.id, from: mv.from, to: mv.to });
     if (mv.to === 0) {
       outs++;
@@ -162,8 +163,9 @@ function applyMoves(s, moves, opts = {}) {
     } else if (mv.to === 4) {
       scored.push(runner);
     } else {
-      nb[mv.to] = runner;
-      if (mv.from !== 0 && mv.to !== mv.from) desc.push(`${name(s, runner.id)} to ${BASE_NAME[mv.to]}`);
+      nb[mv.to] = { ...runner, adv: false };
+      if (mv.from === 0 && mv.adv) desc.push(`${name(s, runner.id)} takes ${BASE_NAME[mv.to]} on the play`);
+      else if (mv.from !== 0 && mv.to !== mv.from) desc.push(mv.adv ? `${name(s, runner.id)} advances to ${BASE_NAME[mv.to]} on the play` : `${name(s, runner.id)} to ${BASE_NAME[mv.to]}`);
     }
   }
   const outsBefore = s.outs;
@@ -182,7 +184,7 @@ function applyMoves(s, moves, opts = {}) {
     addLine(s, bat);
     s.line[bat][s.inning - 1]++;
     s.halfRuns++;
-    desc.push(`${name(s, r.id)} scores`);
+    desc.push(r.adv ? `${name(s, r.id)} scores on the play` : `${name(s, r.id)} scores`);
   }
   s.bases = [null, nb[1], nb[2], nb[3]];
   return { scored: counted, outs, desc, outsBefore };
@@ -463,7 +465,12 @@ function ballInPlay(s, play) {
 
   const fldNums = play.fld?.length ? play.fld : (RES_FIELD_DEFAULT[res] || null);
   if (fldNums && !play.fld?.length && (meta.out || res === 'FC')) play = { ...play, fld: fldNums };
-  const moves = play.moves || defaultMoves(s.bases, res, s.outs);
+  // Extra bases beyond the usual advance for this result are "advanced on the play" (no error)
+  const std = defaultMoves(s.bases, res, s.outs);
+  const moves = (play.moves || std).map((m) => {
+    const d = std.find((x) => x.from === m.from);
+    return { ...m, adv: !m.e && !!d && m.to !== 0 && d.to !== 0 && m.to > d.to && !(res === 'HR' && m.to === 4) };
+  });
   const batterMove = moves.find((m) => m.from === 0);
   const batterOut = !batterMove || batterMove.to === 0;
   const r = applyMoves(s, moves, {

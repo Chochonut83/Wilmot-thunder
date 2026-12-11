@@ -217,7 +217,7 @@ function dropped3Sheet(g, s) {
 }
 
 // Runner destination rows used by several sheets
-function runnerRows(s, nm, st, includeBatter) {
+function runnerRows(s, nm, st, includeBatter, std = null) {
   const rows = [];
   if (includeBatter) rows.push({ from: 0, id: s.batter });
   for (const b of [1, 2, 3]) if (s.bases[b]) rows.push({ from: b, id: s.bases[b].id });
@@ -226,7 +226,9 @@ function runnerRows(s, nm, st, includeBatter) {
   return html`${rows.map((r) => {
     const cur = get(r.from)?.to ?? r.from;
     const opts = [...[1, 2, 3, 4].filter((b) => b >= Math.max(r.from, 1)), 0];
-    return html`<div class="runner-row"><div class="who">${nm.short(r.id)}<small>${r.from === 0 ? 'Batter' : `On ${BASE_LABEL[r.from]}`}</small></div>
+    const usual = std?.find((m) => m.from === r.from)?.to;
+    const extra = std && cur !== 0 && usual != null && usual !== 0 && cur > usual;
+    return html`<div class="runner-row"><div class="who">${nm.short(r.id)}<small>${r.from === 0 ? 'Batter' : `On ${BASE_LABEL[r.from]}`}${extra ? html` · <span style="color:var(--royal)">advanced on the play</span>` : ''}</small></div>
       <div class="dest" role="group">${opts.map((b) => html`<button class="${b === 0 ? 'out' : ''} ${cur === b ? 'on' : ''}" @click=${() => set(r.from, b)}>${b === r.from && b ? 'Stay' : BASE_LABEL[b]}</button>`)}</div></div>`;
   })}`;
 }
@@ -271,6 +273,10 @@ function bipSheet(g, s) {
       <h4>Where did it go? <span style="font-weight:500">(tap the field)</span></h4>
       <div class="mini-field">${fieldSVG({ onTap: (loc) => { st.loc = loc; if (st.res) st.fld = suggestFielders(st.res, loc); render(); }, marker: st.loc, crop: [0, 18, 100, 82], label: 'Tap where the ball went' })}</div>
       ${RES_GROUPS.map(([label, list]) => html`<h4>${label}</h4><div class="res-grid">${list.map((r) => html`<button class="${RESULTS[r].hit ? 'hit' : ''} ${st.res === r ? 'on' : ''}" @click=${() => pick(r)}><b>${RES_CODE[r]}</b><span>${RES_SHORT[r]}</span></button>`)}</div>`)}
+      ${st.res && (s.bases[1] || s.bases[2] || s.bases[3] || RESULTS[st.res]?.hit) ? html`
+        <h4>Where did the runners end up?</h4>
+        <p class="tiny muted" style="margin:-4px 0 6px">Tap a base to move a runner further. Extra bases count as advanced on the play, with no error charged.</p>
+        ${runnerRows(s, nm, st, true, defaultMoves(s.bases, st.res, s.outs))}` : nothing}
       ${st.res ? html`
         <h4>Type of hit</h4>
         <div class="chips">${[['GB', 'Ground ball'], ['LD', 'Line drive'], ['FB', 'Fly ball'], ['PU', 'Pop up'], ['BU', 'Bunt']].map(([k, l]) => html`<button class="chip sm ${st.traj === k ? 'on' : ''}" @click=${() => { st.traj = k; render(); }}>${l}</button>`)}
@@ -281,8 +287,6 @@ function bipSheet(g, s) {
           <div class="chips" style="margin-top:6px">${POSITIONS.map((p) => html`<button class="chip sm" @click=${() => { st.fld = [...st.fld, POS_NUM[p]]; if (st.res === 'E') st.err = POS_NUM[p]; render(); }}>${POS_NUM[p]} ${p}</button>`)}</div>` : nothing}
         <h4>Error charged</h4>
         <div class="chips"><button class="chip sm ${!st.err ? 'on' : ''}" @click=${() => { st.err = null; render(); }}>None</button>${POSITIONS.map((p) => html`<button class="chip sm ${st.err === POS_NUM[p] ? 'on' : ''}" @click=${() => { st.err = POS_NUM[p]; render(); }}>${p}</button>`)}</div>
-        <h4>Runners</h4>
-        ${runnerRows(s, nm, st, true)}
       ` : nothing}`,
     foot: () => html`<button class="btn ghost" @click=${closeSheet}>Cancel</button><button class="btn" ?disabled=${!st.res} @click=${save}>Save play</button>`,
   });
@@ -307,7 +311,7 @@ function runnerSheet(g, s, base) {
         ${item('IL', 'Illegal pitch', () => go('BK', st.to))}
         ${item('E', 'Error', () => go('E', st.to, { err: st.err }), html`Charged to <select class="in" style="display:inline-block;width:auto;min-height:30px;padding:2px 6px" @click=${(e) => e.stopPropagation()} @change=${(e) => { st.err = +e.target.value; }}>${POSITIONS.map((p) => html`<option value=${POS_NUM[p]} ?selected=${POS_NUM[p] === st.err}>${p}</option>`)}</select>`)}
         ${item('DI', 'Defensive indifference', () => go('DI', st.to))}
-        ${item('ADV', 'Other advance', () => go('ADV', st.to), 'On a throw, overthrow ignored, etc.')}
+        ${item('ADV', 'Advanced on the play', () => go('ADV', st.to), 'Took the extra base on a throw or a play elsewhere, no error')}
       </div>
       <h4>Out</h4>
       <div class="menu">
