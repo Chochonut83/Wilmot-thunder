@@ -11,7 +11,6 @@ rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
     function signedIn() { return request.auth != null; }
-    function teamPath(t) { return /databases/$(database)/documents/teams/$(t); }
     function memberDoc(t) { return /databases/$(database)/documents/teams/$(t)/members/$(request.auth.uid); }
     function isMember(t) { return signedIn() && exists(memberDoc(t)); }
     function isStaff(t) { return isMember(t) && get(memberDoc(t)).data.role == 'staff'; }

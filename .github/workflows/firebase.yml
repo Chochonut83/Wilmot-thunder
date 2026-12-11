@@ -37,13 +37,21 @@ jobs:
       - name: Install function packages
         if: env.skip != '1'
         run: npm ci --prefix functions
-      - name: Deploy rules and functions
+      - name: Install Firebase tools
+        if: env.skip != '1'
+        run: npm i -g firebase-tools@latest
+      - name: Deploy security rules
         if: env.skip != '1'
         run: |
           echo "$SA" > "$RUNNER_TEMP/sa.json"
           export GOOGLE_APPLICATION_CREDENTIALS="$RUNNER_TEMP/sa.json"
+          firebase deploy --only firestore:rules --project wilmot-thunder-78854 --non-interactive
+      - name: Deploy functions
+        if: env.skip != '1'
+        run: |
+          export GOOGLE_APPLICATION_CREDENTIALS="$RUNNER_TEMP/sa.json"
           for i in 1 2 3; do
-            if npx -y firebase-tools@latest deploy --only firestore:rules,functions --project wilmot-thunder-78854 --non-interactive --force; then
+            if firebase deploy --only functions --project wilmot-thunder-78854 --non-interactive --force; then
               exit 0
             fi
             echo "Attempt $i failed. New Firebase setups can need a minute for permissions to settle; retrying."
