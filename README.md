@@ -1,6 +1,6 @@
 # Wilmot Thunder team hub
 
-Scorekeeping, live games, stats, schedule and availability for the Wilmot Thunder U13 Minor baseball team.
+Scorekeeping, live games, stats, schedule and availability for the Wilmot Thunder U13 Majors softball team.
 
 - **Score games pitch by pitch**: balls, strikes, fouls, balls in play with spray location, hit type, fielders and runner advancement, stolen bases, pickoffs, wild pitches, substitutions and pitching changes. Undo and redo anything.
 - **Lineups and defense**: set the batting order and tap positions on the field to assign fielders and the pitcher before the game. Opponent rosters are typed in once and saved for next time.
@@ -17,7 +17,7 @@ Plain HTML, CSS and JavaScript (no build step), hosted on GitHub Pages. Data liv
 | Path | What it is |
 | --- | --- |
 | `js/config.js` | Team name, defaults, Firebase config |
-| `js/engine.js` | Baseball rules and stats |
+| `js/engine.js` | Softball scoring rules and stats |
 | `js/store.js` | Firebase and demo data layer |
 | `js/views/` | Screens |
 | `firestore.rules` | Security rules (who can read and write what) |
@@ -43,5 +43,6 @@ This also deploys `firestore.rules`.
 
 ## Changing things
 
-- Team name, division, innings, pitch-count warning and limit: `js/config.js` (staff can also change innings and pitch counts in Settings).
+- Team name and division: `js/config.js`.
+- Innings and the max runs per inning: Settings in the app (staff), or per game from the game menu.
 - Colours and fonts: the variables at the top of `css/app.css`.

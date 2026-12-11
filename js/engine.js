@@ -31,7 +31,7 @@ export const RESULTS = {
 
 export const RUN_KINDS = {
   SB: 'Stolen base', CS: 'Caught stealing', PK: 'Picked off', WP: 'Wild pitch',
-  PB: 'Passed ball', BK: 'Balk', E: 'Advance on error', DI: 'Defensive indifference',
+  PB: 'Passed ball', BK: 'Illegal pitch', E: 'Advance on error', DI: 'Defensive indifference',
   ADV: 'Advance', OUT: 'Runner out',
 };
 
@@ -60,6 +60,7 @@ function initState(game, ctx) {
     away, home,
     innings: game.innings || 7,
     runLimit: game.runLimit || 0,
+    openLast: game.openLast !== false,
     inning: 1, half: 0, outs: 0, balls: 0, strikes: 0,
     bases: [null, null, null, null],
     lineup: { us: [...(L.us || [])], them: [...(L.them || [])] },
@@ -170,6 +171,7 @@ function applyMoves(s, moves, opts = {}) {
   // Runs don't count when the third out is the batter before reaching first or a force out.
   let counted = scored;
   if (s.outs >= 3 && opts.nullifyOnThird) counted = [];
+  if (limitApplies(s)) counted = counted.slice(0, Math.max(0, s.runLimit - s.halfRuns));
   for (const r of counted) {
     BAT(s, r.id).R++;
     const p = PIT(s, r.pitcher || currentPitcher(s));
@@ -220,9 +222,10 @@ function endPA(s, entry) {
   s.balls = 0; s.strikes = 0;
 }
 
+const limitApplies = (s) => !!s.runLimit && (s.inning < s.innings || !s.openLast);
 function checkHalf(s) {
   s.halfFresh = false;
-  const limitHit = s.runLimit && s.halfRuns >= s.runLimit && s.inning < s.innings;
+  const limitHit = limitApplies(s) && s.halfRuns >= s.runLimit;
   if (s.outs >= 3 || limitHit) endHalf(s, limitHit && s.outs < 3 ? `Run limit (${s.runLimit}) reached` : null);
   checkOver(s);
 }

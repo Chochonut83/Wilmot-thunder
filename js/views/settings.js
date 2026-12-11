@@ -9,7 +9,7 @@ export function settingsView(onSignOut) {
     v.codesLoaded = true;
     S.store.getCodes().then((c) => { v.codes = c; v.newCodes = { ...c }; render(); }).catch(() => {});
   }
-  v.teamForm ||= { pitchWarn: t.pitchWarn, pitchLimit: t.pitchLimit, innings: t.innings };
+  v.teamForm ||= { innings: t.innings || 7, runLimit: t.runLimit || 0, openLast: t.openLast !== false };
   const tf = v.teamForm;
   const saveCodes = async () => {
     const staffC = (v.newCodes.staff || '').trim().toUpperCase(); const parentC = (v.newCodes.parent || '').trim().toUpperCase();
@@ -47,13 +47,13 @@ export function settingsView(onSignOut) {
 
         <div class="section-h"><h2><span class="slant">Game defaults</span></h2></div>
         <div class="panel">
-          <div class="grid3">
-            <label class="field"><span>Innings</span><input class="in" type="number" min="1" max="12" .value=${String(tf.innings)} @input=${(e) => { tf.innings = +e.target.value; }}></label>
-            <label class="field"><span>Pitch warning</span><input class="in" type="number" min="10" max="150" .value=${String(tf.pitchWarn)} @input=${(e) => { tf.pitchWarn = +e.target.value; }}></label>
-            <label class="field"><span>Pitch limit</span><input class="in" type="number" min="10" max="150" .value=${String(tf.pitchLimit)} @input=${(e) => { tf.pitchLimit = +e.target.value; }}></label>
+          <div class="grid2">
+            <label class="field"><span>Innings</span><select class="in" @change=${(e) => { tf.innings = +e.target.value; }}>${[3, 4, 5, 6, 7, 8, 9].map((n) => html`<option ?selected=${n === tf.innings}>${n}</option>`)}</select></label>
+            <label class="field"><span>Max runs per inning</span><select class="in" @change=${(e) => { tf.runLimit = +e.target.value; render(); }}>${[0, 3, 4, 5, 6, 7, 8, 10].map((n) => html`<option value=${n} ?selected=${n === tf.runLimit}>${n || 'No limit'}</option>`)}</select></label>
           </div>
-          <p class="tiny muted" style="margin-top:-6px">The scoring screen turns the pitch count amber at the warning and red at the limit. Set these to your league's rules for this age group.</p>
-          <button class="btn" @click=${() => guard(() => S.store.put('settings', 'team', { innings: tf.innings || 7, pitchWarn: tf.pitchWarn || 65, pitchLimit: tf.pitchLimit || 85 }), 'Defaults saved')}>Save defaults</button>
+          ${tf.runLimit ? html`<label class="row small" style="margin:-4px 0 12px"><input type="checkbox" .checked=${tf.openLast} @change=${(e) => { tf.openLast = e.target.checked; }}> No limit in the last inning and extra innings</label>` : nothing}
+          <p class="tiny muted" style="margin-top:0">When a team reaches the run limit, the half-inning ends and extra runs on that play don't count. Games can run past the set innings; staff end them from the game menu. These apply to new games; you can still change them for a single game.</p>
+          <button class="btn" @click=${() => guard(() => S.store.put('settings', 'team', { innings: tf.innings || 7, runLimit: tf.runLimit || 0, openLast: tf.openLast }), 'Defaults saved')}>Save defaults</button>
         </div>
 
         <div class="section-h"><h2><span class="slant">Who's joined</span></h2><span class="small muted">${members.length}</span></div>

@@ -3,15 +3,14 @@
 // ─────────────────────────────────────────────────────────────────────────
 export const TEAM = {
   // Used as the Firestore folder for this team. Keep it short, lowercase, no spaces.
-  id: 'u13-minor',
+  id: 'u13-majors',
   name: 'Wilmot Thunder',
-  division: 'U13 Minor',
+  division: 'U13 Majors',
   abbr: 'WLMT',
-  // Defaults for new games (staff can change these per game)
+  // Defaults for new games. Staff can change these in Settings, and per game.
   innings: 7,
-  // Pitch count guidance shown on the scoring screen. Set these to your league's rules.
-  pitchWarn: 65,
-  pitchLimit: 85,
+  runLimit: 0, // max runs per half-inning, 0 = no limit
+  openLast: true, // true = no run limit in the last inning and extra innings
 };
 
 // ─────────────────────────────────────────────────────────────────────────

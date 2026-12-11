@@ -42,7 +42,7 @@ export async function createGame(d) {
   const t = team();
   const g = {
     eventId: d.eventId || null, opponentId: opp.id, opponent: opp.name, date: d.date || today(), time: d.time || '', location: d.location || '',
-    homeAway: d.homeAway || 'home', innings: Number(d.innings) || t.innings || 7, runLimit: Number(d.runLimit) || 0, status: 'scheduled',
+    homeAway: d.homeAway || 'home', innings: Number(d.innings) || t.innings || 7, runLimit: Number(d.runLimit ?? t.runLimit) || 0, openLast: d.openLast ?? t.openLast !== false, status: 'scheduled',
     lineups: { us: base.us, them: oppRoster.map((p) => p.id) },
     defense: { us: base.def, them: {} },
     oppRoster, log: [], createdAt: Date.now(), updatedAt: Date.now(),
@@ -61,7 +61,7 @@ export async function startGameFromEvent(e) {
 export function newGameSheet() {
   const t = team();
   const todays = S.data.events.filter((e) => e.type === 'game' && !e.gameId && e.date >= today()).sort((a, b) => a.date.localeCompare(b.date)).slice(0, 6);
-  const st = { opponent: '', homeAway: 'home', date: today(), time: '', location: '', innings: t.innings || 7, runLimit: 0 };
+  const st = { opponent: '', homeAway: 'home', date: today(), time: '', location: '', innings: t.innings || 7, runLimit: t.runLimit || 0, openLast: t.openLast !== false };
   const go = async (d) => {
     if (!d.opponent?.trim()) return toast('Add the opponent name.', 'warn');
     const id = await guard(() => createGame(d));
@@ -70,7 +70,7 @@ export function newGameSheet() {
   openSheet({
     title: 'New game',
     body: () => html`
-      ${todays.length ? html`<h4>From the schedule</h4><div class="list" style="margin-bottom:8px">${todays.map((e) => html`<button class="item" @click=${() => go({ eventId: e.id, opponent: e.opponent, date: e.date, time: e.start, location: e.location, homeAway: e.homeAway, innings: st.innings })}>
+      ${todays.length ? html`<h4>From the schedule</h4><div class="list" style="margin-bottom:8px">${todays.map((e) => html`<button class="item" @click=${() => go({ eventId: e.id, opponent: e.opponent, date: e.date, time: e.start, location: e.location, homeAway: e.homeAway, innings: st.innings, runLimit: st.runLimit, openLast: st.openLast })}>
         <div class="grow"><b>${e.homeAway === 'away' ? '@' : 'vs'} ${e.opponent}</b><div class="small muted">${relDay(e.date)}${e.start ? `, ${fmtTime(e.start)}` : ''}</div></div>${icon.chev}</button>`)}</div><h4>Or set one up</h4>` : nothing}
       <label class="field"><span>Opponent</span><input class="in" list="opp-list2" .value=${st.opponent} @input=${(e) => { st.opponent = e.target.value; }} placeholder="e.g. Elmira Eagles"></label>
       <datalist id="opp-list2">${S.data.opponents.map((o) => html`<option value=${o.name}></option>`)}</datalist>
@@ -78,9 +78,10 @@ export function newGameSheet() {
       <div class="grid2"><label class="field"><span>Date</span><input class="in" type="date" .value=${st.date} @input=${(e) => { st.date = e.target.value; }}></label>
       <label class="field"><span>Start</span><input class="in" type="time" .value=${st.time} @input=${(e) => { st.time = e.target.value; }}></label></div>
       <label class="field"><span>Location</span><input class="in" .value=${st.location} @input=${(e) => { st.location = e.target.value; }}></label>
-      <div class="grid2"><label class="field"><span>Innings</span><select class="in" @change=${(e) => { st.innings = +e.target.value; }}>${[3, 4, 5, 6, 7, 9].map((n) => html`<option ?selected=${n === st.innings}>${n}</option>`)}</select></label>
-      <label class="field"><span>Max runs per inning</span><select class="in" @change=${(e) => { st.runLimit = +e.target.value; }}>${[0, 3, 4, 5, 6, 7, 8].map((n) => html`<option value=${n} ?selected=${n === st.runLimit}>${n ? n : 'No limit'}</option>`)}</select></label></div>
-      <p class="tiny muted" style="margin-top:-6px">The run limit ends a half-inning automatically, except in the last inning.</p>
+      <div class="grid2"><label class="field"><span>Innings</span><select class="in" @change=${(e) => { st.innings = +e.target.value; }}>${[3, 4, 5, 6, 7, 8, 9].map((n) => html`<option ?selected=${n === st.innings}>${n}</option>`)}</select></label>
+      <label class="field"><span>Max runs per inning</span><select class="in" @change=${(e) => { st.runLimit = +e.target.value; render(); }}>${[0, 3, 4, 5, 6, 7, 8, 10].map((n) => html`<option value=${n} ?selected=${n === st.runLimit}>${n ? n : 'No limit'}</option>`)}</select></label></div>
+      ${st.runLimit ? html`<label class="row small" style="margin-top:-4px"><input type="checkbox" .checked=${st.openLast} @change=${(e) => { st.openLast = e.target.checked; }}> No limit in the last inning and extra innings</label>` : nothing}
+      <p class="tiny muted">Defaults come from Settings. Games can always go past ${st.innings} innings; you end them yourself.</p>
     `,
     foot: () => html`<button class="btn ghost" @click=${closeSheet}>Cancel</button><button class="btn" @click=${() => go(st)}>Create game</button>`,
   });

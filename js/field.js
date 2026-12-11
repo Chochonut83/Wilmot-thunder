@@ -33,7 +33,7 @@ export function fieldSVG(o = {}) {
   const id = `f${++uidN}`;
   const crop = o.crop || [0, 14, 100, 88]; // viewBox
   const chips = o.positions ? Object.entries(POS_XY) : [];
-  return html`<svg class="field-svg" viewBox=${crop.join(' ')} role=${o.onTap ? 'button' : 'img'} aria-label=${o.label || 'Baseball field'}>
+  return html`<svg class="field-svg" viewBox=${crop.join(' ')} role=${o.onTap ? 'button' : 'img'} aria-label=${o.label || 'Softball field'}>
     ${svg`
     <defs>
       <pattern id="${id}m" width="7" height="7" patternUnits="userSpaceOnUse" patternTransform="rotate(45)">
@@ -49,8 +49,7 @@ export function fieldSVG(o = {}) {
     <path d="M50 86 L6.2 42.2 A62 62 0 0 1 93.8 42.2 Z" fill="url(#${id}m)"/>
     <path d="M50 86 L6.2 42.2 A62 62 0 0 1 93.8 42.2 Z" fill="url(#${id}g)"/>
     <path d="M50 86 L29.5 65.5 A21.6 21.6 0 0 1 70.5 65.5 Z" fill="#17396A"/>
-    <path d="M50 83 L60.8 72.6 L50 62.2 L39.2 72.6 Z" fill="#0F2B52"/>
-    <circle cx="50" cy="74" r="2.6" fill="#17396A"/>
+    <circle cx="50" cy="74" r="4.2" fill="none" stroke="#F4F8FF" stroke-opacity=".45" stroke-width=".35"/>
     <circle cx="50" cy="88" r="6" fill="#17396A"/>
     <path class="chalk" d="M50 86 L4 40 M50 86 L96 40" stroke-width=".45"/>
     <path d="M6.2 42.2 A62 62 0 0 1 93.8 42.2" fill="none" stroke="#6FB4FF" stroke-opacity=".55" stroke-width=".7"/>

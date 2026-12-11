@@ -48,7 +48,7 @@ const COLS = {
       ['ERA', 'ERA', (p, d) => d.ERA, fmt2, 'Earned runs per full game'], ['WHIP', 'WHIP', (p, d) => d.WHIP, fmt2, 'Walks plus hits per inning'], ['BF', 'BF', (p) => p.BF, n, 'Batters faced'],
       ['NP', '#P', (p) => p.NP, n, 'Total pitches'], ['SP', 'S%', (p, d) => d.SP, fmtPct, 'Strike percentage'], ['H', 'H', (p) => p.H, n, 'Hits allowed'], ['R', 'R', (p) => p.R, n, 'Runs allowed'],
       ['ER', 'ER', (p) => p.ER, n, 'Earned runs'], ['BB', 'BB', (p) => p.BB, n, 'Walks'], ['SO', 'SO', (p) => p.SO, n, 'Strikeouts'], ['HBP', 'HBP', (p) => p.HBP, n, 'Hit batters'],
-      ['HR', 'HR', (p) => p.HR, n, 'Home runs allowed'], ['WP', 'WP', (p) => p.WP, n, 'Wild pitches'], ['BK', 'BK', (p) => p.BK, n, 'Balks'],
+      ['HR', 'HR', (p) => p.HR, n, 'Home runs allowed'], ['WP', 'WP', (p) => p.WP, n, 'Wild pitches'], ['BK', 'ILP', (p) => p.BK, n, 'Illegal pitches'],
     ],
     adv: [
       ['KBB', 'K/BB', (p, d) => d.KBB, fmt2, 'Strikeouts per walk'], ['KP', 'K%', (p, d) => d.KP, fmtPct, 'Strikeouts per batter faced'], ['FPSP', 'FPS%', (p, d) => d.FPSP, fmtPct, 'First-pitch strike rate'],
@@ -145,7 +145,7 @@ export function playerView(id) {
       ${outings.length ? html`<div class="section-h"><h2><span class="slant">Pitching outings</span></h2></div>
         <div class="table-wrap"><table class="stats"><thead><tr><th>Date</th><th>Opp</th><th>IP</th><th>#P</th><th>H</th><th>ER</th><th>BB</th><th>SO</th></tr></thead>
         <tbody>${outings.map(({ g, p: o }) => html`<tr><td><a href="#/game/${g.id}">${fmtDate(g.date, { month: 'short', day: 'numeric' })}</a></td><td>${g.opponent.split(' ')[0]}</td><td>${ipStr(o.OUTS)}</td><td><b>${o.NP}</b></td><td>${o.H}</td><td>${o.ER}</td><td>${o.BB}</td><td>${o.SO}</td></tr>`)}</tbody></table></div>
-        <p class="tiny muted" style="margin:6px 2px 0">Pitch counts by date, for checking rest days.</p>` : nothing}
+        <p class="tiny muted" style="margin:6px 2px 0">Pitch counts by game.</p>` : nothing}
       <div class="section-h"><h2><span class="slant">Game log</span></h2></div>
       ${log.length ? html`<div class="table-wrap"><table class="stats"><thead><tr><th>Date</th><th>Opp</th><th>AB</th><th>H</th><th>R</th><th>RBI</th><th>BB</th><th>SO</th><th>SB</th></tr></thead>
         <tbody>${log.map(({ g, b: x }) => html`<tr><td><a href="#/game/${g.id}">${fmtDate(g.date, { month: 'short', day: 'numeric' })}</a></td><td>${g.opponent.split(' ')[0]}</td><td>${x.AB}</td><td>${x.H}</td><td>${x.R}</td><td>${x.RBI}</td><td>${x.BB}</td><td>${x.SO}</td><td>${x.SB}</td></tr>`)}</tbody></table></div>`

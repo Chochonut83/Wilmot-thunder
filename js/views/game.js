@@ -6,6 +6,7 @@ import { lineScoreTable } from './games.js';
 import { newId } from '../store.js';
 
 const BASE_LABEL = { 0: 'Out', 1: '1B', 2: '2B', 3: '3B', 4: 'Home' };
+export const RUN_OPTS = [0, 3, 4, 5, 6, 7, 8, 10];
 
 // ── writes ────────────────────────────────────────────────────────────────
 async function saveLog(g, log, extra = {}) {
@@ -41,11 +42,9 @@ function afterChecks(before, after, g) {
   const pc = after.stats.pit[pid]?.NP || 0;
   const was = before.stats.pit[pid]?.NP || 0;
   const nm = namer(g).short;
-  if (pid && after.fieldSide === 'us') {
-    if (was < t.pitchLimit && pc >= t.pitchLimit) toast(`${nm(pid)} has reached ${pc} pitches, the limit you set.`, 'warn');
-    else if (was < t.pitchWarn && pc >= t.pitchWarn) toast(`${nm(pid)} is at ${pc} pitches.`, 'warn');
-  }
-  if (!before.over && after.over) toast('Regulation is complete. End the game from the menu when you’re done.');
+  void t; void pc; void was; void nm;
+  if (after.feed.slice(before.feed.length).some((f) => f.kind === 'half-end' && /^Run limit/.test(f.text))) toast('Run limit reached. Side retired.');
+  if (!before.over && after.over) toast(`${after.innings} innings complete. End the game, or keep playing if there's time.`);
 }
 
 // ── page ──────────────────────────────────────────────────────────────────
@@ -76,7 +75,7 @@ function scoreHeader(g, s, staff) {
   return html`
     <div class="scorebar">
       <button class="icon-btn" style="color:#cfe0ff" aria-label="Back to games" @click=${() => nav('#/games')}>${icon.back}</button>
-      ${final ? html`<div class="inn">Final${s.inning > s.innings || (s.half === 0 && s.inning - 1 > s.innings) ? html`<sup>/${Math.max(s.inning - (s.half === 0 ? 1 : 0), s.innings)}</sup>` : nothing}</div>`
+      ${final ? html`<div class="inn">Final${(s.half === 0 ? s.inning - 1 : s.inning) > s.innings ? html`<sup>/${s.half === 0 ? s.inning - 1 : s.inning}</sup>` : nothing}</div>`
         : (g.log || []).length ? html`<div class="inn" aria-label="${s.half ? 'Bottom' : 'Top'} of the ${ordinal(s.inning)}">
             <svg viewBox="0 0 10 10" style="transform:${s.half ? 'rotate(180deg)' : 'none'}"><path d="M5 1 9.5 9h-9z" fill="currentColor"/></svg>${s.inning}<sup>${ordinal(s.inning).replace(/\d+/, '')}</sup></div>
           <div class="count" aria-label="${s.balls} balls, ${s.strikes} strikes, ${s.outs} outs">
@@ -109,7 +108,7 @@ function scoreTab(g, s, scoring) {
   const t = team();
   const batter = s.batter; const pitcher = s.pitcher;
   const pc = pitcher ? s.stats.pit[pitcher]?.NP || 0 : 0;
-  const pcCls = s.fieldSide === 'us' ? (pc >= t.pitchLimit ? 'limit' : pc >= t.pitchWarn ? 'warn' : '') : '';
+  const pcCls = '';
   const final = g.status === 'final';
   const fld = s.fieldSide;
   const last = [...s.feed].reverse().find((f) => ['pa', 'run', 'note', 'def', 'sub'].includes(f.kind));
@@ -142,7 +141,7 @@ function scoreTab(g, s, scoring) {
         label: 'Field with fielders and base runners',
       })}
     </div>
-    ${s.over && !final ? html`<div class="over-note">${icon.bolt}<span class="grow">Regulation complete. ${s.R.us > s.R.them ? 'Thunder win!' : s.R.us < s.R.them ? 'Tough one.' : ''}</span>${scoring ? html`<button class="btn sm" @click=${() => endGame(g)}>End game</button>` : nothing}</div>` : nothing}
+    ${s.over && !final && !(S.ui.keepPlaying || {})[g.id] ? html`<div class="over-note">${icon.bolt}<span class="grow">${s.innings} innings done${s.R.us > s.R.them ? ', Thunder ahead' : ''}. End it, or keep playing if there's time.</span>${scoring ? html`<button class="btn ghost sm" style="color:#FFD98A;border-color:#6b5420" @click=${() => { (S.ui.keepPlaying ||= {})[g.id] = true; render(); }}>Keep playing</button><button class="btn sm" @click=${() => endGame(g)}>End game</button>` : nothing}</div>` : nothing}
     ${last ? html`<div class="last-play" style="margin-top:8px" aria-live="polite">${last.batter ? html`<b>${nm.short(last.batter)}</b>` : nothing}<span>${last.text}</span></div>` : html`<div class="last-play" style="margin-top:8px"><span>${scoring ? (lineupMissing ? 'Add both batting orders, set your fielders, then start scoring.' : 'Tap a button below to record the first pitch.') : 'Waiting for the first pitch.'}</span></div>`}
     ${scoring ? html`
       <div class="toolrow">
@@ -279,7 +278,7 @@ function runnerSheet(g, s, base) {
         ${item('SB', 'Stolen base', () => go('SB', st.to))}
         ${item('WP', 'Wild pitch', () => go('WP', st.to))}
         ${item('PB', 'Passed ball', () => go('PB', st.to))}
-        ${item('BK', 'Balk', () => go('BK', st.to))}
+        ${item('IL', 'Illegal pitch', () => go('BK', st.to))}
         ${item('E', 'Error', () => go('E', st.to, { err: st.err }), html`Charged to <select class="in" style="display:inline-block;width:auto;min-height:30px;padding:2px 6px" @click=${(e) => e.stopPropagation()} @change=${(e) => { st.err = +e.target.value; }}>${POSITIONS.map((p) => html`<option value=${POS_NUM[p]} ?selected=${POS_NUM[p] === st.err}>${p}</option>`)}</select>`)}
         ${item('DI', 'Defensive indifference', () => go('DI', st.to))}
         ${item('ADV', 'Other advance', () => go('ADV', st.to), 'On a throw, overthrow ignored, etc.')}
@@ -303,7 +302,7 @@ function allRunnersSheet(g, s) {
     title: 'Move runners',
     body: () => html`
       <h4>Why</h4>
-      <div class="chips">${[['WP', 'Wild pitch'], ['PB', 'Passed ball'], ['BK', 'Balk'], ['SB', 'Double steal'], ['E', 'Error'], ['ADV', 'Other']].map(([k, l]) => html`<button class="chip sm ${st.kind === k ? 'on' : ''}" @click=${() => { st.kind = k; render(); }}>${l}</button>`)}</div>
+      <div class="chips">${[['WP', 'Wild pitch'], ['PB', 'Passed ball'], ['BK', 'Illegal pitch'], ['SB', 'Double steal'], ['E', 'Error'], ['ADV', 'Other']].map(([k, l]) => html`<button class="chip sm ${st.kind === k ? 'on' : ''}" @click=${() => { st.kind = k; render(); }}>${l}</button>`)}</div>
       ${st.kind === 'E' ? html`<h4>Error charged to</h4><div class="chips">${POSITIONS.map((p) => html`<button class="chip sm ${st.err === POS_NUM[p] ? 'on' : ''}" @click=${() => { st.err = POS_NUM[p]; render(); }}>${p}</button>`)}</div>` : nothing}
       <h4>Runners</h4>${runnerRows(s, nm, st, false)}`,
     foot: () => html`<button class="btn block" @click=${() => { closeSheet(); push(g, { t: 'run', kind: st.kind, moves: st.moves.filter((m) => m.to !== m.from), err: st.kind === 'E' ? st.err : null }); }}>Save</button>`,
@@ -396,7 +395,7 @@ function gameMenu(g, s) {
     body: () => html`<div class="menu">
       ${item(icon.msg, 'Post a message to the play-by-play', () => noteSheet(g))}
       ${item(icon.edit, 'Edit game details', () => editGameSheet(g))}
-      ${g.status !== 'final' ? item(icon.check, 'End game', () => { if (confirm(`End the game at ${team().abbr} ${s.R.us}, ${g.opponent} ${s.R.them}?`)) endGame(g); })
+      ${g.status !== 'final' ? item(icon.check, 'End game now', () => { if (confirm(`End the game at ${team().abbr} ${s.R.us}, ${g.opponent} ${s.R.them}?`)) endGame(g); })
         : item(icon.undo, 'Reopen game for scoring', () => saveLog(g, g.log || [], { status: 'live' }))}
       ${item(icon.print, 'Print scorebook', () => { nav(`#/game/${g.id}/box`); setTimeout(() => window.print(), 400); })}
       ${item(icon.trash, 'Delete game', async () => {
@@ -418,7 +417,7 @@ function noteSheet(g) {
 }
 function editGameSheet(g) {
   const started = (g.log || []).length > 0;
-  const st = { opponent: g.opponent, date: g.date, time: g.time || '', location: g.location || '', homeAway: g.homeAway, innings: g.innings || 7, runLimit: g.runLimit || 0 };
+  const st = { opponent: g.opponent, date: g.date, time: g.time || '', location: g.location || '', homeAway: g.homeAway, innings: g.innings || 7, runLimit: g.runLimit || 0, openLast: g.openLast !== false };
   openSheet({
     title: 'Game details',
     body: () => html`
@@ -427,8 +426,9 @@ function editGameSheet(g) {
       <div class="grid2"><label class="field"><span>Date</span><input class="in" type="date" .value=${st.date} @input=${(e) => { st.date = e.target.value; }}></label>
       <label class="field"><span>Start</span><input class="in" type="time" .value=${st.time} @input=${(e) => { st.time = e.target.value; }}></label></div>
       <label class="field"><span>Location</span><input class="in" .value=${st.location} @input=${(e) => { st.location = e.target.value; }}></label>
-      <div class="grid2"><label class="field"><span>Innings</span><select class="in" @change=${(e) => { st.innings = +e.target.value; }}>${[3, 4, 5, 6, 7, 9].map((n) => html`<option ?selected=${n === st.innings}>${n}</option>`)}</select></label>
-      <label class="field"><span>Max runs per inning</span><select class="in" @change=${(e) => { st.runLimit = +e.target.value; }}>${[0, 3, 4, 5, 6, 7, 8].map((n) => html`<option value=${n} ?selected=${n === st.runLimit}>${n || 'No limit'}</option>`)}</select></label></div>`,
+      <div class="grid2"><label class="field"><span>Innings</span><select class="in" @change=${(e) => { st.innings = +e.target.value; }}>${[3, 4, 5, 6, 7, 8, 9].map((n) => html`<option ?selected=${n === st.innings}>${n}</option>`)}</select></label>
+      <label class="field"><span>Max runs per inning</span><select class="in" @change=${(e) => { st.runLimit = +e.target.value; render(); }}>${RUN_OPTS.map((n) => html`<option value=${n} ?selected=${n === st.runLimit}>${n || 'No limit'}</option>`)}</select></label></div>
+      ${st.runLimit ? html`<label class="row small" style="margin-top:-4px"><input type="checkbox" .checked=${st.openLast !== false} @change=${(e) => { st.openLast = e.target.checked; }}> No limit in the last inning and extra innings</label>` : nothing}`,
     foot: () => html`<button class="btn block" @click=${async () => { closeSheet(); await guard(() => S.store.put('games', g.id, { ...st, opponent: st.opponent.trim() || g.opponent }), 'Game updated'); }}>Save</button>`,
   });
 }
