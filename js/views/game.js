@@ -191,7 +191,7 @@ function scoreTab(g, s, scoring) {
       <div class="toolrow">
         <button class="tool" ?disabled=${!(g.log || []).length} @click=${() => undo(g)}>${icon.undo}Undo</button>
         <button class="tool" ?disabled=${!runners.length} @click=${() => allRunnersSheet(g, s)}>${icon.runner}Runners</button>
-        <button class="tool" ?disabled=${!canPitch} @click=${() => morePitchSheet(g, s)}>More</button>
+        <button class="tool" ?disabled=${!scoring} @click=${() => morePitchSheet(g, s)}>More</button>
         <button class="tool" ?disabled=${!(S.ui.redo[g.id] || []).length} @click=${() => redo(g)}>${icon.redo}Redo</button>
       </div>
       <div class="quick">
@@ -210,14 +210,19 @@ function morePitchSheet(g, s) {
   const two = s.strikes === 2;
   const item = (sym, label, ev, note) => html`<button @click=${() => { closeSheet(); ev(); }}><span class="ico">${sym}</span><span class="grow">${label}${note ? html`<div class="tiny muted">${note}</div>` : nothing}</span></button>`;
   openSheet({
-    title: 'Pitch',
-    body: () => html`<div class="menu">
+    title: 'More',
+    body: () => html`${s.batter && s.pitcher ? html`<h4>Pitch</h4><div class="menu">
       ${item('P', 'Hit by pitch', () => push(g, { t: 'pitch', k: 'HBP' }))}
       ${item('IB', 'Intentional ball', () => push(g, { t: 'pitch', k: 'IB' }))}
       ${item('IBB', 'Intentional walk', () => push(g, { t: 'pitch', k: 'IBB' }), 'No pitches thrown')}
       ${item('FT', 'Foul tip caught', () => push(g, { t: 'pitch', k: 'FT' }), two ? 'Strike three' : 'Counts as a strike')}
       ${two ? item('K3', 'Dropped third strike', () => dropped3Sheet(g, s), 'Batter runs to first') : nothing}
       ${item(html`${icon.out}`, 'End half-inning', () => { if (confirm('End this half-inning now? Use this for time limits or the mercy rule.')) push(g, { t: 'endhalf', reason: 'Half-inning ended by scorer' }); })}
+    </div>` : nothing}
+    <h4>Game</h4>
+    <div class="menu">
+      ${item(html`${icon.check}`, 'End game', () => { if (confirm(`End the game at ${team().abbr} ${s.R.us}, ${g.opponent} ${s.R.them}?`)) endGame(g); }, 'Final score is saved and the recap is written')}
+      ${item(html`${icon.more}`, 'More game options', () => gameMenu(g, s), 'Message, edit details, scorebook, delete')}
     </div>`,
   });
 }

@@ -620,3 +620,22 @@ input.switch:checked::after { transform: translateX(20px); }
 .msg { cursor: pointer; }
 .update-bar { position: fixed; left: 12px; right: 12px; bottom: calc(var(--tabbar) + var(--safe-b) + 12px); z-index: 57; max-width: 520px; margin: 0 auto; border: 0; border-radius: 14px; background: var(--royal); color: #fff; padding: 12px 16px; font-size: 15px; box-shadow: 0 10px 28px rgba(14,44,105,.4); text-align: center; }
 .update-bar b { text-decoration: underline; }
+/* Keep the game menu button on screen on narrow phones */
+.scorebar { min-width: 0; gap: 8px; padding-left: 6px; padding-right: 6px; }
+.scorebar > * { flex: none; }
+.scorebar > .grow { flex: 1 1 0; min-width: 0; }
+.scorebar .count { gap: 8px; min-width: 0; }
+@media (max-width: 420px) {
+  .scorebar .tag.live { display: none; }
+  .scorebar .inn { min-width: 0; font-size: 26px; }
+  .count .c { gap: 3px; }
+  .count .c i { width: 10px; height: 10px; }
+}
+@media (max-width: 420px) {
+  .teams .t { gap: 6px; padding: 6px 8px; }
+  .teams .t .nm { font-size: 13px; }
+  .teams .t .nm small { font-size: 11px; }
+  .teams .tbadge.us { height: 20px !important; }
+  .teams .tbadge:not(.us) { height: 24px !important; width: 24px !important; }
+  .teams .sc { font-size: 28px; min-width: 20px; }
+}
