@@ -20,7 +20,7 @@ export function loginView(onJoined) {
     st.busy = false; render();
   };
   return html`<main class="login">
-    <div class="top"><img src="assets/logo.png" alt="Wilmot Thunder"></div>
+    <div class="top"><img class="app-art" src="assets/app-art.jpg" alt="Wilmot Thunder Stats"></div>
     <form class="card" @submit=${submit}>
       <h2><span class="slant">${TEAM.division} team hub</span></h2>
       <p class="muted small" style="margin:0 0 16px">Live games, stats, the schedule and availability, all in one place.</p>
@@ -57,7 +57,7 @@ export function setupView(onDone) {
     st.busy = false; render();
   };
   return html`<main class="login">
-    <div class="top"><img src="assets/logo.png" alt="Wilmot Thunder"></div>
+    <div class="top"><img class="app-art" src="assets/app-art.jpg" alt="Wilmot Thunder Stats"></div>
     <form class="card" @submit=${submit}>
       <h2><span class="slant">Set up your team</span></h2>
       <p class="muted small" style="margin:0 0 16px">First visit. Choose the two codes. Staff can score and edit everything; parents can follow games, check stats and mark availability. You can change both later in Settings.</p>

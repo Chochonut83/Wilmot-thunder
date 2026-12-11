@@ -155,6 +155,7 @@ function applyMoves(s, moves, opts = {}) {
       if (!runner) continue;
     }
     if (mv.e) runner = { ...runner, unearned: true };
+    if (runner.id && mv.to !== mv.from) (s.lastMoves ||= []).push({ id: runner.id, from: mv.from, to: mv.to });
     if (mv.to === 0) {
       outs++;
       if (mv.from !== 0 || opts.describeBatter) desc.push(`${name(s, runner.id)} out at ${BASE_NAME[Math.min(mv.from + 1, 4)]}`);
@@ -541,6 +542,7 @@ export function replay(game, ctx = {}) {
   const c = { name: ctx.name || ((id) => id) };
   const s = initState(game, c);
   for (const ev of game.log || []) {
+    s.lastMoves = [];
     switch (ev.t) {
       case 'pitch': s.halfFresh = false; doPitch(s, ev); break;
       case 'run': runnerEvent(s, ev); break;

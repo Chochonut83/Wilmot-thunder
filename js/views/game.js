@@ -4,7 +4,10 @@ import { fieldSVG, nearestPos, sprayDots, sprayLegend } from '../field.js';
 import { POSITIONS, POS_NUM, NUM_POS, RESULTS, defaultMoves, ordinal, ipStr, batDerived, fmt3 } from '../engine.js';
 import { lineScoreTable } from './games.js';
 import { newId } from '../store.js';
-import { readImage, parseRoster } from '../ocr.js';
+import { noteGame, closePop } from '../fx.js';
+import { badgeFor, oppOf, oppColor, inkOn, textTone } from '../teams.js';
+import { buildRecap, recapText } from '../recap.js';
+import { photoButtons, rosterImportSheet } from './rosterimport.js';
 
 const BASE_LABEL = { 0: 'Out', 1: '1B', 2: '2B', 3: '3B', 4: 'Home' };
 export const RUN_OPTS = [0, 3, 4, 5, 6, 7, 8, 10];
@@ -59,37 +62,56 @@ export function gameView(id, tab) {
     ? [['score', g.status === 'final' ? 'Field' : 'Score', icon.diamond], ['us', 'My team', icon.users], ['them', 'Opponent', icon.users], ['plays', 'Plays', icon.list], ['box', 'Box score', icon.chart]]
     : [['score', 'Live', icon.diamond], ['plays', 'Plays', icon.list], ['box', 'Box score', icon.chart]];
   const cur = tab || (g.status === 'final' ? 'box' : staff && !(g.log || []).length ? 'us' : 'score');
+  noteGame(g, s, { isScorer: scoring && cur === 'score', onField: cur === 'score', num: namer(g).num });
   const body = { score: () => scoreTab(g, s, scoring), us: () => lineupTab(g, s, 'us'), them: () => lineupTab(g, s, 'them'), plays: () => playsTab(g, s), box: () => boxTab(g, s) }[cur] || (() => nothing);
-  return html`<div class="night" style="padding-bottom:calc(var(--tabbar) + 16px)">
+  // Daylight scheme in the opponent's colour while they bat; Thunder navy otherwise.
+  const light = g.status === 'live' && (g.log || []).length > 0 && s.batSide === 'them';
+  const c = oppColor(oppOf(g));
+  const fit = cur === 'score' && scoring;
+  return html`<div class="night ${light ? 'light' : ''} ${fit ? 'fit' : ''}" style="--opp:${c};--opp-ink:${inkOn(c)};--opp-text:${textTone(c)};${fit ? '' : 'padding-bottom:calc(var(--tabbar) + 16px)'}">
     ${scoreHeader(g, s, staff)}
     <main class="page">${body()}</main>
     <nav class="tabbar dark" aria-label="Game">${tabs.map(([k, label, ic]) => html`<a href="#/game/${g.id}/${k}" class=${cur === k ? 'on' : ''}>${ic}<span>${label}</span></a>`)}</nav>
+    ${halfPopView(g)}
   </div>`;
+}
+
+function halfPopView(g) {
+  const p = S.ui.halfPop;
+  if (!p || p.gameId !== g.id) return nothing;
+  const canUndo = isStaff() && g.status !== 'final' && (g.log || []).length === p.logLen;
+  return html`<div class="half-pop" role="status" aria-live="polite"><div class="card">
+    <h2><span class="slant">${p.title}</span></h2>
+    ${p.note ? html`<div class="note">${p.note}</div>` : nothing}
+    <div class="sc">${p.score.map(([n, r, side]) => html`<div>${badgeFor(side, g, 26)}<b>${r}</b></div>`)}</div>
+    <div class="line">${p.line}</div>
+    ${canUndo ? html`<button class="btn ghost sm" style="color:#cfe0ff;border-color:#2d4c7c" @click=${() => { closePop(); undo(g); }}>${icon.undo}Undo last play</button>` : nothing}
+  </div></div>`;
 }
 
 function scoreHeader(g, s, staff) {
   const t = team();
-  const name = (side) => (side === 'us' ? t.name : g.opponent);
+  const name = (side) => (side === 'us' ? 'Thunder' : g.opponent);
   const sub = (side) => (side === 'us' ? t.division : (side === s.away ? 'Away' : 'Home'));
   const final = g.status === 'final';
   const dots = (n, max, cls) => Array.from({ length: max }, (_, i) => html`<i class=${i < n ? cls : ''}></i>`);
   return html`
     <div class="scorebar">
-      <button class="icon-btn" style="color:#cfe0ff" aria-label="Back to games" @click=${() => nav('#/games')}>${icon.back}</button>
+      <button class="icon-btn" aria-label="Back to games" @click=${() => nav('#/games')}>${icon.back}</button>
       ${final ? html`<div class="inn">Final${(s.half === 0 ? s.inning - 1 : s.inning) > s.innings ? html`<sup>/${s.half === 0 ? s.inning - 1 : s.inning}</sup>` : nothing}</div>`
         : (g.log || []).length ? html`<div class="inn" aria-label="${s.half ? 'Bottom' : 'Top'} of the ${ordinal(s.inning)}">
             <svg viewBox="0 0 10 10" style="transform:${s.half ? 'rotate(180deg)' : 'none'}"><path d="M5 1 9.5 9h-9z" fill="currentColor"/></svg>${s.inning}<sup>${ordinal(s.inning).replace(/\d+/, '')}</sup></div>
           <div class="count" aria-label="${s.balls} balls, ${s.strikes} strikes, ${s.outs} outs">
             <span class="c">B ${dots(s.balls, 3, 'b')}</span><span class="c">S ${dots(s.strikes, 2, 's')}</span><span class="c">O ${dots(s.outs, 2, 'o')}</span></div>`
-        : html`<div class="inn" style="font-size:22px">${fmtDate(g.date, { month: 'short', day: 'numeric' })}${g.time ? html`<span style="font-size:16px;color:#8da0bf;margin-left:8px">${fmtTime(g.time)}</span>` : nothing}</div>`}
+        : html`<div class="inn" style="font-size:22px">${fmtDate(g.date, { month: 'short', day: 'numeric' })}${g.time ? html`<span class="muted" style="font-size:16px;margin-left:8px">${fmtTime(g.time)}</span>` : nothing}</div>`}
       <span class="grow"></span>
       ${g.status === 'live' ? html`<span class="tag live">Live</span>` : nothing}
-      ${staff ? html`<button class="icon-btn" style="color:#cfe0ff" aria-label="Game menu" @click=${() => gameMenu(g, s)}>${icon.more}</button>` : nothing}
+      ${staff ? html`<button class="icon-btn" aria-label="Game menu" @click=${() => gameMenu(g, s)}>${icon.more}</button>` : nothing}
     </div>
     <div class="teams">
-      <div class="t ${s.batSide === s.away && !final ? 'bat' : ''}"><span class="sc">${s.R[s.away]}</span><span class="nm">${name(s.away)}<small>${sub(s.away)}</small></span></div>
+      <div class="t ${s.batSide === s.away && !final && (g.log || []).length ? 'bat' : ''}"><span class="sc">${s.R[s.away]}</span>${badgeFor(s.away, g, 28)}<span class="nm">${name(s.away)}<small>${sub(s.away)}</small></span></div>
       <div class="mid">–</div>
-      <div class="t r ${s.batSide === s.home && !final ? 'bat' : ''}"><span class="nm">${name(s.home)}<small>${sub(s.home)}</small></span><span class="sc">${s.R[s.home]}</span></div>
+      <div class="t r ${s.batSide === s.home && !final && (g.log || []).length ? 'bat' : ''}"><span class="nm">${name(s.home)}<small>${sub(s.home)}</small></span>${badgeFor(s.home, g, 28)}<span class="sc">${s.R[s.home]}</span></div>
     </div>`;
 }
 
@@ -133,17 +155,20 @@ function scoreTab(g, s, scoring) {
       </button>
     </div>`}
     <div class="field-wrap">
+      ${inPA && inPA.seq.length && !final ? html`<div class="pitch-seq" aria-label="Pitches this at-bat">${inPA.seq.map((p) => html`<i class=${p}>${p === 'C' || p === 'S' ? 'K' : p === 'HBP' ? 'H' : p}</i>`)}</div>` : nothing}
       ${fieldSVG({
         positions: (pos) => { const id = s.def[fld][pos]; return id ? { text: `${nm.num(id) ?? '?'}` } : null; },
         onPos: scoring ? (pos) => assignSheet(g, s, fld, pos, true) : null,
         runners,
+        fx: true,
+        hide: S.ui.fxHide?.gameId === g.id ? S.ui.fxHide.bases : null,
         batter: batter && !final ? `#${nm.num(batter) ?? ''} ${nm.short(batter)}` : '',
         crop: [0, 18, 100, 84],
         label: 'Field with fielders and base runners',
       })}
     </div>
     ${s.over && !final && !(S.ui.keepPlaying || {})[g.id] ? html`<div class="over-note">${icon.bolt}<span class="grow">${s.innings} innings done${s.R.us > s.R.them ? ', Thunder ahead' : ''}. End it, or keep playing if there's time.</span>${scoring ? html`<button class="btn ghost sm" style="color:#FFD98A;border-color:#6b5420" @click=${() => { (S.ui.keepPlaying ||= {})[g.id] = true; render(); }}>Keep playing</button><button class="btn sm" @click=${() => endGame(g)}>End game</button>` : nothing}</div>` : nothing}
-    ${last ? html`<div class="last-play" style="margin-top:8px" aria-live="polite">${last.batter ? html`<b>${nm.short(last.batter)}</b>` : nothing}<span>${last.text}</span></div>` : html`<div class="last-play" style="margin-top:8px"><span>${scoring ? (lineupMissing ? 'Add both batting orders, set your fielders, then start scoring.' : 'Tap a button below to record the first pitch.') : 'Waiting for the first pitch.'}</span></div>`}
+    ${last ? html`<div class="last-play" aria-live="polite">${last.batter ? html`<b>${nm.short(last.batter)}</b>` : nothing}<span>${last.text}</span></div>` : html`<div class="last-play"><span>${scoring ? (lineupMissing ? 'Add both batting orders, set your fielders, then start scoring.' : 'Tap a button below to record the first pitch.') : 'Waiting for the first pitch.'}</span></div>`}
     ${scoring ? html`
       <div class="toolrow">
         <button class="tool" ?disabled=${!(g.log || []).length} @click=${() => undo(g)}>${icon.undo}Undo</button>
@@ -154,10 +179,10 @@ function scoreTab(g, s, scoring) {
       <div class="quick">
         ${k('B', 'B', 'Ball', 'b')}${k('C', 'K', 'Called strike', 's', true)}${k('S', 'K', 'Swing & miss', 's')}${k('F', 'F', 'Foul ball')}${k('X', icon.bat, 'Ball in play', 'x')}
       </div>
-      ${inPA ? html`<p class="tiny muted" style="text-align:center;margin:0 0 8px">Pitches this at-bat: ${inPA.seq.join(' ') || '–'}</p>` : nothing}`
+`
     : html`
       <div class="panel" style="margin:12px">${lineScoreTable(g, s)}</div>
-      <div class="section-h" style="margin:16px 12px 4px"><h2><span class="slant">Latest plays</span></h2><a class="small" style="color:var(--spark)" href="#/game/${g.id}/plays">All plays</a></div>
+      <div class="section-h" style="margin:16px 12px 4px"><h2><span class="slant">Latest plays</span></h2><a class="small" style="color:var(--g-accent)" href="#/game/${g.id}/plays">All plays</a></div>
       ${feedList(g, s, 6)}`}
   `;
 }
@@ -370,7 +395,10 @@ function assignSheet(g, s, side, pos, live) {
     closeSheet();
     const map = applyAssign(def, pos, id);
     if (started) await push(g, { t: 'def', side, map });
-    else await guard(() => S.store.put('games', g.id, { defense: { ...(g.defense || {}), [side]: map } }));
+    else {
+      await guard(() => S.store.put('games', g.id, { defense: { ...(g.defense || {}), [side]: map } }));
+      if (side === 'them') saveOppLineup(g, g.lineups?.them || [], map);
+    }
   };
   openSheet({
     title: pos === 'P' ? 'Pitcher' : `Who's at ${pos}?`,
@@ -387,7 +415,8 @@ function assignSheet(g, s, side, pos, live) {
 // ── game menu ─────────────────────────────────────────────────────────────
 function endGame(g) {
   saveLog(g, g.log || [], { status: 'final' });
-  toast('Game final. Stats are updated.');
+  toast('Game final. Your recap is ready.');
+  nav(`#/game/${g.id}/box`);
 }
 function gameMenu(g, s) {
   const item = (ic, label, fn, cls = '') => html`<button class=${cls} @click=${() => { closeSheet(); fn(); }}><span class="ico">${ic}</span><span class="grow">${label}</span></button>`;
@@ -445,7 +474,10 @@ function lineupTab(g, s, side) {
   const pool = sidePool(g, side);
   const bench = pool.filter((id) => !order.includes(id));
   const nowIdx = started && s.batSide === side && order.length ? s.idx[side] % order.length : -1;
-  const setOrder = (next) => guard(() => S.store.put('games', g.id, { lineups: { ...(g.lineups || {}), [side]: next } }));
+  const setOrder = async (next) => {
+    await guard(() => S.store.put('games', g.id, { lineups: { ...(g.lineups || {}), [side]: next } }));
+    if (side === 'them') saveOppLineup(g, next, g.defense?.them || {});
+  };
   const move = (i, d) => { const n = [...order]; const j = i + d; if (j < 0 || j >= n.length) return; [n[i], n[j]] = [n[j], n[i]]; setOrder(n); };
   const missing = POSITIONS.filter((p) => !def[p]);
   const title = side === 'us' ? team().name : g.opponent;
@@ -464,8 +496,8 @@ function lineupTab(g, s, side) {
     <div class="list" style="margin:0 12px">
       ${order.length ? order.map((id, i) => html`<div class="lu-row ${i === nowIdx ? 'now' : ''}">
         <span class="ord">${i + 1}</span>${jersey(nm.num(id), side === 'us' ? '' : 'opp')}<span class="nm">${nm.full(id)}</span><span class="pos">${posOf(id) || ''}</span>
-        ${staff && !started ? html`<button class="icon-btn" style="color:#93a6c6" aria-label="Move up" @click=${() => move(i, -1)}>${icon.up}</button><button class="icon-btn" style="color:#93a6c6" aria-label="Move down" @click=${() => move(i, 1)}>${icon.down}</button><button class="icon-btn" style="color:#93a6c6" aria-label="Remove from lineup" @click=${() => setOrder(order.filter((x) => x !== id))}>${icon.x}</button>` : nothing}
-        ${staff && started ? html`<button class="icon-btn" style="color:#93a6c6" aria-label="Substitute" @click=${() => subSheet(g, s, side, i, false)}>${icon.swap}</button>` : nothing}
+        ${staff && !started ? html`<button class="icon-btn dim" aria-label="Move up" @click=${() => move(i, -1)}>${icon.up}</button><button class="icon-btn dim" aria-label="Move down" @click=${() => move(i, 1)}>${icon.down}</button><button class="icon-btn dim" aria-label="Remove from lineup" @click=${() => setOrder(order.filter((x) => x !== id))}>${icon.x}</button>` : nothing}
+        ${staff && started ? html`<button class="icon-btn dim" aria-label="Substitute" @click=${() => subSheet(g, s, side, i, false)}>${icon.swap}</button>` : nothing}
       </div>`) : html`<div class="empty">No batting order yet.${staff ? ' Add players from the list below.' : ''}</div>`}
     </div>
     ${staff && !started && bench.length ? html`
@@ -479,10 +511,11 @@ function oppRosterTools(g) {
   const st = (S.ui.view.opp ||= { name: '', number: '' });
   const saveRoster = async (list, alsoLineup) => {
     const patch = { oppRoster: list };
-    if (alsoLineup) patch.lineups = { ...(g.lineups || {}), them: [...(g.lineups?.them || []), ...alsoLineup] };
+    const order = alsoLineup ? [...(g.lineups?.them || []), ...alsoLineup] : null;
+    if (order) patch.lineups = { ...(g.lineups || {}), them: order };
     await guard(() => S.store.batch([
       { col: 'games', id: g.id, data: patch },
-      ...(g.opponentId ? [{ col: 'opponents', id: g.opponentId, data: { name: g.opponent, players: list } }] : []),
+      ...(g.opponentId ? [{ col: 'opponents', id: g.opponentId, data: { name: g.opponent, players: list, ...(order ? { lineup: { order, def: g.defense?.them || {} } } : {}) } }] : []),
     ]));
   };
   const add = async () => {
@@ -506,86 +539,42 @@ function oppRosterTools(g) {
     <div class="row"><input class="in" style="width:76px;flex:none" inputmode="numeric" placeholder="#" .value=${st.number} @input=${(e) => { st.number = e.target.value.replace(/\D/g, ''); }}>
       <input class="in grow" placeholder="Name (optional)" .value=${st.name} @input=${(e) => { st.name = e.target.value; }} @keydown=${(e) => { if (e.key === 'Enter') add(); }}>
       <button class="btn" aria-label="Add player" @click=${add}>${icon.plus}</button></div>
-    <label class="btn block" style="margin-top:12px">${icon.upload}Import from photo or screenshot
-      <input type="file" accept="image/*" hidden @change=${(e) => { const f = e.target.files[0]; e.target.value = ''; if (f) photoImportSheet(g, f); }}></label>
+    <div style="margin-top:12px">${photoButtons((f) => photoImportSheet(g, f), { takeLabel: 'Photo of roster', chooseLabel: 'Choose image' })}</div>
     <div class="row" style="margin-top:10px;flex-wrap:wrap"><button class="btn ghost sm" @click=${quick}>Add 9 unnamed batters</button>
     <span class="tiny muted grow">Don’t know their names? Start with placeholders and rename later. Rosters are saved for the next time you play them.</span></div>
-    ${(g.oppRoster || []).length ? html`<div class="chips" style="margin-top:12px">${g.oppRoster.map((p) => html`<button class="chip sm" style="background:#0B1F3A;color:#cfe0ff;border-color:#2d4c7c" @click=${() => rename(p)}>${p.number != null ? `#${p.number} ` : ''}${p.name}</button>`)}</div><p class="tiny muted" style="margin:6px 0 0">Tap a player to rename them.</p>` : nothing}
+    ${(g.oppRoster || []).length ? html`<div class="chips" style="margin-top:12px">${g.oppRoster.map((p) => html`<button class="chip sm opp-p" @click=${() => rename(p)}>${p.number != null ? `#${p.number} ` : ''}${p.name}</button>`)}</div><p class="tiny muted" style="margin:6px 0 0">Tap a player to rename them.</p>` : nothing}
   </div>`;
 }
 
 // ── import opponent roster from a photo ───────────────────────────────────
+function saveOppLineup(g, order, def) {
+  if (!g.opponentId || (g.log || []).length) return;
+  S.store.put('opponents', g.opponentId, { lineup: { order, def } }).catch(() => {});
+}
 function photoImportSheet(g, file) {
   const started = (g.log || []).length > 0;
-  const current = g.oppRoster || [];
-  const onlyPlaceholders = current.every((p) => /^Batter \d+$/.test(p.name));
-  const st = { url: URL.createObjectURL(file), status: 'Preparing photo', progress: 0, rows: null, err: '', busy: true, replace: !started && onlyPlaceholders, asOrder: !started, setDef: !started };
-  readImage(file, (m) => { st.status = m.status; st.progress = m.progress; render(); })
-    .then((text) => {
-      st.rows = parseRoster(text);
-      st.err = st.rows.length ? '' : 'No names or numbers found. Try a closer, straighter photo in good light, or type the players in.';
-    })
-    .catch((e) => { console.error(e); st.err = "The text reader couldn't load. Check your connection and try again."; })
-    .finally(() => { st.busy = false; render(); });
-
-  const kept = () => (st.rows || []).filter((r) => r.keep && (r.name.trim() || r.number != null));
-  const save = async () => {
-    const rows = kept();
-    if (!rows.length) return toast('Tick at least one player.', 'warn');
-    let roster = st.replace && !started ? [] : current.map((p) => ({ ...p }));
-    const ids = [];
-    for (const r of rows) {
-      const number = r.number === '' || r.number == null ? null : +r.number;
-      const name = r.name.trim() || (number != null ? `#${number}` : 'Player');
-      const match = number != null && roster.find((p) => p.number === number);
-      if (match) { match.name = name; ids.push(match.id); }
-      else { const p = { id: `o_${newId()}`, name, number }; roster.push(p); ids.push(p.id); }
-    }
-    const patch = { oppRoster: roster };
-    if (!started) {
-      const keepIds = new Set(roster.map((p) => p.id));
-      const prevOrder = (g.lineups?.them || []).filter((id) => keepIds.has(id) && !ids.includes(id));
-      patch.lineups = { ...(g.lineups || {}), them: st.asOrder ? [...ids, ...prevOrder] : [...prevOrder, ...ids] };
-      if (st.setDef) {
+  rosterImportSheet(file, {
+    current: g.oppRoster || [],
+    canOrder: !started,
+    note: started ? 'The game has started, so new players are added to the roster for substitutions. Players whose number is already listed get their name updated.' : '',
+    apply: async ({ roster, ids, rows, asOrder, setDef }) => {
+      const patch = { oppRoster: roster };
+      let lineup = null;
+      if (!started) {
+        const keepIds = new Set(roster.map((p) => p.id));
+        const prevOrder = (g.lineups?.them || []).filter((id) => keepIds.has(id) && !ids.includes(id));
+        const order = asOrder ? [...ids, ...prevOrder] : [...prevOrder, ...ids];
         const def = Object.fromEntries(Object.entries(g.defense?.them || {}).filter(([, id]) => keepIds.has(id)));
-        rows.forEach((r, i) => { if (r.pos) def[r.pos] = ids[i]; });
+        if (setDef) rows.forEach((r, i) => { if (r.pos) def[r.pos] = ids[i]; });
+        patch.lineups = { ...(g.lineups || {}), them: order };
         patch.defense = { ...(g.defense || {}), them: def };
+        lineup = { order, def };
       }
-    }
-    await guard(() => S.store.batch([
-      { col: 'games', id: g.id, data: patch },
-      ...(g.opponentId ? [{ col: 'opponents', id: g.opponentId, data: { name: g.opponent, players: roster } }] : []),
-    ]), `${rows.length} player${rows.length === 1 ? '' : 's'} added`);
-    URL.revokeObjectURL(st.url);
-    closeSheet();
-  };
-  const hasPos = () => (st.rows || []).some((r) => r.keep && r.pos);
-  openSheet({
-    title: 'Import roster',
-    body: () => html`
-      <img src=${st.url} alt="Roster photo" style="width:100%;max-height:180px;object-fit:contain;border-radius:12px;background:var(--ice)">
-      ${st.busy ? html`<div style="margin:16px 0"><div class="row between small"><b>${st.status}…</b><span class="muted">${Math.round(st.progress * 100)}%</span></div>
-          <div class="avail-bar" style="margin-top:6px"><i style="width:${Math.round(st.progress * 100)}%;background:var(--royal)"></i></div>
-          <p class="tiny muted">The first time takes a little longer while the text reader downloads.</p></div>` : nothing}
-      ${st.err ? html`<p class="err" style="margin-top:14px">${st.err}</p>` : nothing}
-      ${st.rows?.length ? html`
-        <p class="small muted" style="margin:14px 0 8px">Check each line and fix anything misread. Untick lines that aren't players.</p>
-        <div class="list">${st.rows.map((r, i) => html`<div class="item" style="gap:8px;padding:8px 10px;${r.keep ? '' : 'opacity:.55'}">
-          <input type="checkbox" aria-label="Include" .checked=${r.keep} @change=${(e) => { r.keep = e.target.checked; render(); }} style="width:20px;height:20px;flex:none">
-          <input class="in" style="width:54px;flex:none;min-height:38px;padding:6px" inputmode="numeric" aria-label="Number" placeholder="#" .value=${r.number ?? ''} @input=${(e) => { const v = e.target.value.replace(/\D/g, ''); r.number = v === '' ? null : +v; }}>
-          <input class="in grow" style="min-height:38px;padding:6px 8px;min-width:0" aria-label="Name" .value=${r.name} @input=${(e) => { r.name = e.target.value; }}>
-          <select class="in" style="width:62px;flex:none;min-height:38px;padding:4px" aria-label="Position" @change=${(e) => { r.pos = e.target.value || null; render(); }}>
-            <option value="">–</option>${POSITIONS.map((p) => html`<option ?selected=${r.pos === p}>${p}</option>`)}</select>
-          <span class="tiny muted" style="width:14px;flex:none">${i + 1}</span>
-        </div>`)}</div>
-        <button class="btn ghost sm" style="margin-top:10px" @click=${() => { st.rows.push({ number: null, name: '', pos: null, keep: true }); render(); }}>${icon.plus}Add a line</button>
-        <div class="stack small" style="margin-top:14px">
-          ${!started && current.length ? html`<label class="row"><input type="checkbox" .checked=${st.replace} @change=${(e) => { st.replace = e.target.checked; }}> Replace the ${current.length} players already listed</label>` : nothing}
-          ${!started ? html`<label class="row"><input type="checkbox" .checked=${st.asOrder} @change=${(e) => { st.asOrder = e.target.checked; }}> Use this order as their batting order</label>` : nothing}
-          ${!started && hasPos() ? html`<label class="row"><input type="checkbox" .checked=${st.setDef} @change=${(e) => { st.setDef = e.target.checked; }}> Put players at the positions shown</label>` : nothing}
-          ${started ? html`<p class="tiny muted">The game has started, so new players are added to the roster for substitutions. Players whose number is already listed get their name updated.</p>` : nothing}
-        </div>` : nothing}`,
-    foot: () => html`<button class="btn ghost" @click=${() => { URL.revokeObjectURL(st.url); closeSheet(); }}>Cancel</button><button class="btn" ?disabled=${st.busy || !kept().length} @click=${save}>Add ${kept().length || ''} players</button>`,
+      await S.store.batch([
+        { col: 'games', id: g.id, data: patch },
+        ...(g.opponentId ? [{ col: 'opponents', id: g.opponentId, data: { name: g.opponent, players: roster, ...(lineup ? { lineup } : {}) } }] : []),
+      ]);
+    },
   });
 }
 
@@ -629,6 +618,27 @@ function playsTab(g, s) {
     ${feedList(g, s)}`;
 }
 
+// ── recap ─────────────────────────────────────────────────────────────────
+function recapView(g, s) {
+  const r = buildRecap(g, s);
+  const share = async () => {
+    const text = recapText(g, r);
+    if (navigator.share) { try { await navigator.share({ title: r.headline, text }); return; } catch { /* cancelled */ } }
+    try { await navigator.clipboard.writeText(text); toast('Recap copied. Paste it into your team chat.'); } catch { prompt('Copy the recap:', text); }
+  };
+  return html`<section class="panel recap" aria-label="Game recap">
+    <div class="head"><span class="grow"><span class="tag ${r.res === 'W' ? 'practice' : r.res === 'L' ? 'live' : ''}" style=${r.res === 'L' ? 'background:var(--no)' : ''}>${{ W: 'Win', L: 'Loss', T: 'Tie' }[r.res]}</span>
+      <h2 style="margin-top:8px"><span class="slant">${r.headline}</span></h2></span></div>
+    <div class="story">${r.story.map((p) => html`<p>${p}</p>`)}</div>
+    ${r.pog ? html`<div class="pog">${jersey(namer(g).num(r.pog.id))}<div><div class="lab">Player of the game</div><b>${r.pog.name}</b><div class="small muted">${r.pog.line}</div></div></div>` : nothing}
+    ${r.keyPlays.length ? html`<h3>Key plays</h3>${r.keyPlays.map((k) => html`<div class="kp"><span class="inn">${k.inning}</span><div class="grow">
+      <b>${k.who || (k.side === 'us' ? team().name : g.opponent)}</b>${k.tag ? html`<span class="tg">${k.tag}</span>` : nothing}<p>${k.text}</p></div><span class="score num muted">${k.score}</span></div>`)}` : nothing}
+    ${r.innings.length ? html`<h3>Big innings</h3>${r.innings.map((i) => html`<div class="kp"><span class="inn">${i.label.split(' ')[0]}</span><div class="grow"><b>${i.side === 'us' ? team().name : g.opponent}: ${i.runs} run${i.runs === 1 ? '' : 's'}</b>${i.how.length ? html`<p>${i.how.join('; ')}</p>` : nothing}</div></div>`)}` : nothing}
+    ${r.standouts.length ? html`<h3>Standouts</h3>${r.standouts.map((p) => html`<div class="kp"><div class="grow"><b>${p.name}</b><p>${p.line}</p></div></div>`)}` : nothing}
+    <button class="btn ghost block no-print" style="margin-top:14px" @click=${share}>${icon.share}Share recap</button>
+  </section>`;
+}
+
 // ── box score tab ─────────────────────────────────────────────────────────
 function boxTab(g, s) {
   const nm = namer(g);
@@ -660,11 +670,14 @@ function boxTab(g, s) {
       <tbody>${ids.map((id) => { const p = s.stats.pit[id]; return html`<tr><td>${nm.short(id)}</td><td>${ipStr(p.OUTS)}</td><td>${p.H}</td><td>${p.R}</td><td>${p.ER}</td><td>${p.BB}</td><td>${p.SO}</td><td>${p.HR}</td><td>${p.NP}</td><td>${p.S}</td></tr>`; })}</tbody></table></div>`;
   };
   const dots = sprayDots(s.feed.filter((f) => f.kind === 'pa' && f.side === 'us'));
+  const final = g.status === 'final';
   return html`
     <div style="padding:14px 12px 0" class="print-head">
+      <div class="row" style="gap:10px;margin-bottom:6px">${badgeFor('us', g, 30)}<span class="muted small">${g.homeAway === 'away' ? 'at' : 'vs'}</span>${badgeFor('them', g, 30)}</div>
       <h2 style="font-size:24px"><span class="slant">${t.name} ${g.homeAway === 'away' ? 'at' : 'vs'} ${g.opponent}</span></h2>
       <p class="muted small" style="margin:4px 0 0">${fmtDate(g.date, { weekday: 'long', month: 'long', day: 'numeric', year: 'numeric' })}${g.location ? `, ${g.location}` : ''}</p>
     </div>
+    ${final && (g.log || []).length ? recapView(g, s) : nothing}
     <div class="panel" style="margin:12px;padding:8px 0">${lineScoreTable(g, s, { short: false })}</div>
     ${sides.map((side) => html`<div style="margin:16px 12px">${batTable(side)}${pitTable(side === 'us' ? 'them' : 'us')}</div>`)}
     ${dots.length ? html`<div class="section-h" style="margin:20px 12px 8px"><h2><span class="slant">Thunder spray chart</span></h2></div>

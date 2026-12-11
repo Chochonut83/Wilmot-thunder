@@ -36,6 +36,9 @@ export const icon = {
   eye: I(svg`<path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/>`),
   out: I(svg`<path d="M15 4h4v16h-4M10 17l5-5-5-5M15 12H3"/>`),
   bat: I(svg`<path d="M20.5 3.5c-1-1-2.4-.6-3.6.6L8 13l3 3 8.9-8.9c1.2-1.2 1.6-2.6.6-3.6z"/><path d="m8 13-4.5 4.5a1.4 1.4 0 0 0 2 2L10 15"/>`),
+  camera: I(svg`<path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/>`),
+  image: I(svg`<rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="9" cy="10" r="2"/><path d="m21 16-5-5-9 9"/>`),
+  share: I(svg`<path d="M12 3v12M7 8l5-5 5 5"/><path d="M5 13v7h14v-7"/>`),
   runner: I(svg`<circle cx="14" cy="4.5" r="2"/><path d="m7 21 3-6 3 2v5M5 11l3-3h5l3 4 3 1M10 15l2-6"/>`),
 };
 

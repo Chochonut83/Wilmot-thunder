@@ -33,7 +33,7 @@ export function fieldSVG(o = {}) {
   const id = `f${++uidN}`;
   const crop = o.crop || [0, 14, 100, 88]; // viewBox
   const chips = o.positions ? Object.entries(POS_XY) : [];
-  return html`<svg class="field-svg" viewBox=${crop.join(' ')} role=${o.onTap ? 'button' : 'img'} aria-label=${o.label || 'Softball field'}>
+  return html`<svg class="field-svg" viewBox=${crop.join(' ')} preserveAspectRatio="xMidYMid meet" role=${o.onTap ? 'button' : 'img'} aria-label=${o.label || 'Softball field'}>
     ${svg`
     <defs>
       <pattern id="${id}m" width="7" height="7" patternUnits="userSpaceOnUse" patternTransform="rotate(45)">
@@ -44,21 +44,21 @@ export function fieldSVG(o = {}) {
         <stop offset="1" stop-color="#6FB4FF" stop-opacity="0"/>
       </radialGradient>
     </defs>
-    <rect x="-10" y="0" width="120" height="110" fill="#0B1F3A"/>
-    <path d="M50 86 L6.2 42.2 A62 62 0 0 1 93.8 42.2 Z" fill="#0F2B52"/>
+    <rect class="f-bg" x="-40" y="-20" width="180" height="150"/>
+    <path class="f-grass" d="M50 86 L6.2 42.2 A62 62 0 0 1 93.8 42.2 Z"/>
     <path d="M50 86 L6.2 42.2 A62 62 0 0 1 93.8 42.2 Z" fill="url(#${id}m)"/>
-    <path d="M50 86 L6.2 42.2 A62 62 0 0 1 93.8 42.2 Z" fill="url(#${id}g)"/>
-    <path d="M50 86 L29.5 65.5 A21.6 21.6 0 0 1 70.5 65.5 Z" fill="#17396A"/>
-    <circle cx="50" cy="74" r="4.2" fill="none" stroke="#F4F8FF" stroke-opacity=".45" stroke-width=".35"/>
-    <circle cx="50" cy="88" r="6" fill="#17396A"/>
+    <path class="f-glow" d="M50 86 L6.2 42.2 A62 62 0 0 1 93.8 42.2 Z" fill="url(#${id}g)"/>
+    <path class="f-dirt" d="M50 86 L29.5 65.5 A21.6 21.6 0 0 1 70.5 65.5 Z"/>
+    <circle class="f-circle" cx="50" cy="74" r="4.2" stroke-width=".35"/>
+    <circle class="f-dirt" cx="50" cy="88" r="6"/>
     <path class="chalk" d="M50 86 L4 40 M50 86 L96 40" stroke-width=".45"/>
-    <path d="M6.2 42.2 A62 62 0 0 1 93.8 42.2" fill="none" stroke="#6FB4FF" stroke-opacity=".55" stroke-width=".7"/>
+    <path class="f-fence" d="M6.2 42.2 A62 62 0 0 1 93.8 42.2" stroke-width=".7"/>
     <path class="chalk" d="M50 86 L63.4 72.6 L50 59.2 L36.6 72.6 Z" stroke-width=".35" stroke-opacity=".5"/>
     <rect class="chalk" x="45.4" y="84.2" width="2.6" height="4.6" stroke-width=".35"/>
     <rect class="chalk" x="52" y="84.2" width="2.6" height="4.6" stroke-width=".35"/>
-    <rect x="49.1" y="73.7" width="1.8" height=".5" fill="#F4F8FF"/>
-    <path d="M48.9 85.3 h2.2 v1 l-1.1 1.1 l-1.1 -1.1 z" fill="#F4F8FF"/>
-    ${[1, 2, 3].map((b) => svg`<rect x="${BASE_XY[b][0] - 1.15}" y="${BASE_XY[b][1] - 1.15}" width="2.3" height="2.3" fill="${o.runners?.some((r) => r.base === b) ? '#6FB4FF' : '#F4F8FF'}" transform="rotate(45 ${BASE_XY[b][0]} ${BASE_XY[b][1]})"/>`)}
+    <rect class="f-base" x="49.1" y="73.7" width="1.8" height=".5"/>
+    <path class="f-base" d="M48.9 85.3 h2.2 v1 l-1.1 1.1 l-1.1 -1.1 z"/>
+    ${[1, 2, 3].map((b) => svg`<rect class="f-base ${o.runners?.some((r) => r.base === b) ? 'on' : ''}" x="${BASE_XY[b][0] - 1.15}" y="${BASE_XY[b][1] - 1.15}" width="2.3" height="2.3" transform="rotate(45 ${BASE_XY[b][0]} ${BASE_XY[b][1]})"/>`)}
     `}
     ${o.onTap ? svg`<rect x="-10" y="0" width="120" height="110" fill="transparent" style="cursor:crosshair" @click=${(e) => o.onTap(locFromEvent(e))}/>` : nothing}
     ${(o.dots || []).map((d) => svg`<circle cx="${d.x * 100}" cy="${d.y * 100}" r="${d.r || 1.5}" fill="${d.color}" stroke="#06122A" stroke-width=".4" opacity=".95"/>`)}
@@ -77,14 +77,15 @@ export function fieldSVG(o = {}) {
       const lx = r.base === 1 ? x + 5.2 : r.base === 3 ? x - 5.2 : x;
       const ly = r.base === 2 ? y - 5.6 : y + 1.2;
       const anchor = r.base === 1 ? 'start' : r.base === 3 ? 'end' : 'middle';
-      return svg`<g class="runner" @click=${(e) => { e.stopPropagation(); r.onTap?.(); }} role="button" aria-label="Runner on ${r.base}: ${r.label}">
+      return svg`<g class="runner ${o.hide?.has(r.base) ? 'hidden' : ''}" @click=${(e) => { e.stopPropagation(); r.onTap?.(); }} role="button" aria-label="Runner on ${r.base}: ${r.label}">
         <circle class="ring" cx="${x}" cy="${y}" r="5.2"/>
         <circle class="core" cx="${x}" cy="${y}" r="3.3" stroke-width=".6"/>
         <text x="${x}" y="${y + 1.4}" font-size="3.8" text-anchor="middle">${r.num ?? ''}</text>
-        <text class="lbl" x="${lx}" y="${ly}" font-size="3.1" text-anchor="${anchor}" style="paint-order:stroke;stroke:#06122A;stroke-width:.9px">${r.label}</text>
+        <text class="lbl" x="${lx}" y="${ly}" font-size="3.1" text-anchor="${anchor}">${r.label}</text>
       </g>`;
     })}
-    ${o.batter ? svg`<text x="50" y="${o.batterY || 99}" font-size="3.4" text-anchor="middle" fill="#cfe0ff" style="font-family:Barlow,sans-serif;font-weight:700;paint-order:stroke;stroke:#06122A;stroke-width:.9px">${o.batter}</text>` : nothing}
+    ${o.batter ? svg`<text class="f-batter" x="50" y="${o.batterY || 99}" font-size="3.4" text-anchor="middle">${o.batter}</text>` : nothing}
+    ${o.fx ? svg`<g class="fx" pointer-events="none"></g>` : nothing}
   </svg>`;
 }
 

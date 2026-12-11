@@ -9,6 +9,7 @@ import { gameView } from './views/game.js';
 import { statsView, playerView } from './views/stats.js';
 import { teamView } from './views/team.js';
 import { settingsView } from './views/settings.js';
+import { opponentsView, opponentView } from './views/opponents.js';
 
 let unsubs = [];
 function subscribe() {
@@ -47,12 +48,14 @@ function page() {
     case 'player': return playerView(r.params[0]);
     case 'team': return teamView();
     case 'settings': return settingsView(signOut);
+    case 'opponents': return opponentsView();
+    case 'opponent': return opponentView(r.params[0]);
     default: return homeView();
   }
 }
 
 function view() {
-  if (!S.ready) return html`<div class="login" style="justify-content:center;align-items:center"><img src="assets/logo.png" alt="Loading Wilmot Thunder" style="width:220px;position:relative;z-index:1;opacity:.9"></div>${chrome()}`;
+  if (!S.ready) return html`<div class="login" style="justify-content:center;align-items:center"><img class="app-art" src="assets/app-art.jpg" alt="Loading Wilmot Thunder Stats" style="width:240px;position:relative;z-index:1"></div>${chrome()}`;
   if (S.fatal) return html`<main class="page" style="padding-top:60px"><h1>Can't connect</h1><p class="muted">${S.fatal}</p><button class="btn" @click=${() => location.reload()}>Try again</button></main>`;
   if (!S.session) return html`${S.ui.setup ? setupView(onJoined) : loginView(onJoined)}${chrome()}`;
   const needsPick = !isStaff() && !(S.session.players || []).length && !S.ui.skipPick && S.data.players.length && !localStorage.getItem('wt-skip-pick');

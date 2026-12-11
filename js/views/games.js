@@ -2,6 +2,7 @@ import { html, nothing, S, render, nav, isStaff, toast, guard, openSheet, closeS
 import { appbar, tabbar, icon, seg } from '../ui.js';
 import { newId } from '../store.js';
 import { lineScore } from '../engine.js';
+import { badgeFor, abbrOf, oppOf, OPP_COLORS } from '../teams.js';
 
 export const sortedGames = () => [...S.data.games].sort((a, b) => (b.date + (b.time || '')).localeCompare(a.date + (a.time || '')));
 
@@ -17,8 +18,9 @@ async function ensureOpponent(name) {
   let o = S.data.opponents.find((x) => x.name.toLowerCase() === n.toLowerCase());
   if (o) return o;
   const id = newId();
-  o = { id, name: n, players: [] };
-  await S.store.put('opponents', id, { name: n, players: [] }, { merge: false });
+  const color = OPP_COLORS[S.data.opponents.length % OPP_COLORS.length];
+  o = { id, name: n, players: [], color, lineup: null };
+  await S.store.put('opponents', id, { name: n, players: [], color, lineup: null, logo: null }, { merge: false });
   return o;
 }
 
@@ -34,6 +36,16 @@ function lastGameSetup() {
   return { us: roster().map((p) => p.id), def: {} };
 }
 
+const savedOrder = (opp, roster) => {
+  const ids = new Set(roster.map((p) => p.id));
+  const order = (opp.lineup?.order || []).filter((id) => ids.has(id));
+  return order.length ? order : roster.map((p) => p.id);
+};
+const savedDef = (opp, roster) => {
+  const ids = new Set(roster.map((p) => p.id));
+  return Object.fromEntries(Object.entries(opp.lineup?.def || {}).filter(([, id]) => ids.has(id)));
+};
+
 export async function createGame(d) {
   const opp = await ensureOpponent(d.opponent || 'Opponent');
   const base = lastGameSetup();
@@ -43,8 +55,9 @@ export async function createGame(d) {
   const g = {
     eventId: d.eventId || null, opponentId: opp.id, opponent: opp.name, date: d.date || today(), time: d.time || '', location: d.location || '',
     homeAway: d.homeAway || 'home', innings: Number(d.innings) || t.innings || 7, runLimit: Number(d.runLimit ?? t.runLimit) || 0, openLast: d.openLast ?? t.openLast !== false, status: 'scheduled',
-    lineups: { us: base.us, them: oppRoster.map((p) => p.id) },
-    defense: { us: base.def, them: {} },
+    // Their saved lineup and positions from the last game, or the whole roster in order
+    lineups: { us: base.us, them: savedOrder(opp, oppRoster) },
+    defense: { us: base.def, them: savedDef(opp, oppRoster) },
     oppRoster, log: [], createdAt: Date.now(), updatedAt: Date.now(),
   };
   const ops = [{ col: 'games', id, data: g, merge: false }];
@@ -95,7 +108,7 @@ function gameRow(g) {
     <div style="width:42px;text-align:center;flex:none">
       ${g.status === 'final' ? html`<b class="display" style="font-size:24px;color:${res === 'W' ? 'var(--yes)' : res === 'L' ? 'var(--no)' : 'var(--ink-2)'}">${res}</b>` : live ? html`<span class="tag live">Live</span>` : html`<span class="muted small">${fmtDate(g.date, { month: 'short', day: 'numeric' })}</span>`}
     </div>
-    <div class="grow"><b>${g.homeAway === 'away' ? '@' : 'vs'} ${g.opponent}</b>
+    ${badgeFor('them', g, 32)}<div class="grow"><b>${g.homeAway === 'away' ? '@' : 'vs'} ${g.opponent}</b>
       <div class="small muted">${fmtDate(g.date)}${live ? `, ${s.half ? 'bottom' : 'top'} ${s.inning}` : g.time && !started ? `, ${fmtTime(g.time)}` : ''}</div></div>
     ${started || g.status === 'final' ? html`<b class="display" style="font-size:24px">${us}–${them}</b>` : html`<span class="muted small">${isStaff() ? 'Set lineup' : 'Not started'}</span>`}
     ${icon.chev}</a>`;
@@ -107,8 +120,9 @@ export function gamesView() {
   const sched = games.filter((g) => g.status === 'scheduled').reverse();
   const fin = games.filter((g) => g.status === 'final');
   return html`
-    ${appbar('Games')}
+    ${appbar('Games', { actions: html`<a class="icon-btn" href="#/opponents" aria-label="Opponents" title="Opponents">${icon.users}</a>` })}
     <main class="page">
+      <a class="panel row" href="#/opponents" style="text-decoration:none;color:inherit;margin-bottom:6px">${icon.users}<span class="grow"><b>Opponents</b><div class="small muted">${S.data.opponents.length} team${S.data.opponents.length === 1 ? '' : 's'}: logos, colours, rosters and saved lineups</div></span>${icon.chev}</a>
       ${live.length ? html`<div class="section-h" style="margin-top:4px"><h2><span class="slant">Live now</span></h2></div><div class="list">${live.map(gameRow)}</div>` : nothing}
       ${sched.length ? html`<div class="section-h"><h2><span class="slant">Ready to play</span></h2></div><div class="list">${sched.map(gameRow)}</div>` : nothing}
       <div class="section-h"><h2><span class="slant">Results</span></h2><span class="small muted">${fin.length} game${fin.length === 1 ? '' : 's'}</span></div>
@@ -120,11 +134,11 @@ export function gamesView() {
 
 export function lineScoreTable(g, s, { short = true } = {}) {
   const ls = lineScore(s);
-  const nameOf = (side) => (side === 'us' ? team().abbr : (g.opponent || 'OPP').replace(/[^A-Za-z ]/g, '').split(/\s+/).map((w) => w[0]).join('').slice(0, 4).toUpperCase() || 'OPP');
+  const nameOf = (side) => (side === 'us' ? team().abbr : abbrOf(g.opponent, oppOf(g)));
   const cols = Array.from({ length: ls.cols }, (_, i) => i);
   const live = g.status !== 'final' && !s.over;
   return html`<table class="linescore num"><thead><tr><th></th>${cols.map((i) => html`<th>${i + 1}</th>`)}<th>R</th><th>H</th><th>E</th></tr></thead>
-    <tbody>${[s.away, s.home].map((side) => html`<tr><td>${short ? nameOf(side) : (side === 'us' ? team().name : g.opponent)}</td>
+    <tbody>${[s.away, s.home].map((side) => html`<tr><td>${badgeFor(side, g, 20)}${short ? nameOf(side) : (side === 'us' ? team().name : g.opponent)}</td>
       ${cols.map((i) => { const v = ls.rows[side][i]; const cur = live && i === s.inning - 1 && side === s.batSide; return html`<td class=${cur ? 'cur' : ''}>${v ?? ''}</td>`; })}
       <td class="rhe">${s.R[side]}</td><td class="rhe">${s.H[side]}</td><td class="rhe">${s.E[side]}</td></tr>`)}</tbody></table>`;
 }

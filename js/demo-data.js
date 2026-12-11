@@ -62,6 +62,8 @@ export function seedDemo() {
   OPP.forEach((name, i) => {
     opponents[`o${i + 1}`] = {
       name,
+      color: ['#C8102E', '#00843D', '#4B2E83', '#E35205', '#1D1D1D'][i],
+      abbr: null, logo: null,
       players: OPP_FIRST.slice(0, 11).map((f, j) => ({ id: `o_${i + 1}_${j + 1}`, name: `${f} ${OPP_LAST[(j + i) % OPP_LAST.length]}`, number: (j * 7 + i * 3) % 40 + 1 })),
     };
   });
@@ -98,6 +100,7 @@ export function seedDemo() {
     };
     simulateGame(game, rand);
     games[`g${i + 1}`] = game;
+    opp.lineup = { order: oppIds, def: defThem };
     events[evId] = { type: 'game', title: `vs ${opp.name}`, opponent: opp.name, date, start: '18:30', end: '20:30', location: game.location, homeAway: game.homeAway, gameId: `g${i + 1}` };
   });
   // Upcoming schedule

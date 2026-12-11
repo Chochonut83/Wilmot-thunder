@@ -81,6 +81,10 @@ export function openEvent(id) {
             <input class="in" style="margin:4px 0 8px;min-height:40px" placeholder="Add a note for the coach (optional)" .value=${r?.note || ''} @change=${(ev) => setRsvp(e.id, pid, r?.status || 'yes', ev.target.value)}>`; })}` : nothing}
         ${!mine.length && !isStaff() ? html`<div class="demo-note" style="margin-top:16px">Pick your player on the Team tab to mark availability.</div>` : nothing}
 
+        <div class="row" style="margin-top:14px;gap:8px">
+          <a class="btn ghost sm grow" href=${googleLink(e)} target="_blank" rel="noopener">${icon.cal}Google Calendar</a>
+          <button class="btn ghost sm grow" @click=${() => downloadICS([e], `thunder-${e.date}.ics`)}>${icon.download}.ics file</button>
+        </div>
         <h4>Availability</h4>
         ${availBar(a)}<p class="small muted" style="margin:6px 0 10px">${availText(a)}</p>
         ${isStaff() ? html`<div class="list">${roster().map((p) => { const r = rsvpOf(e.id, p.id); return html`<div class="item" style="flex-wrap:wrap">
@@ -242,23 +246,62 @@ function download(name, text, type) {
 function downloadTemplate() {
   download('thunder-schedule-template.csv', 'Date,Start,End,Type,Opponent,Home/Away,Title,Location,Notes\n2027-05-04,18:30,20:30,Game,Elmira Eagles,Home,,Wilmot Rec Complex - Diamond 1,Arrive 45 min early\n2027-05-06,18:00,19:30,Practice,,,Practice,Wilmot Rec Complex - Diamond 2,\n', 'text/csv');
 }
-export function exportICS() {
+// ── Calendar export: .ics files and Google Calendar links ────────────────
+const TZ = 'America/Toronto';
+const icsEsc = (s) => String(s || '').replace(/[,;\\]/g, (m) => `\\${m}`).replace(/\n/g, '\\n');
+const nextDay = (iso) => { const d = parseDate(iso); d.setDate(d.getDate() + 1); return `${d.getFullYear()}${String(d.getMonth() + 1).padStart(2, '0')}${String(d.getDate()).padStart(2, '0')}`; };
+const evSummary = (e) => `${team().name}: ${eventTitle(e)}`;
+export function icsFor(events) {
   const stamp = new Date().toISOString().replace(/[-:]/g, '').slice(0, 15) + 'Z';
   const t = team();
-  const esc = (s) => String(s || '').replace(/[,;\\]/g, (m) => `\\${m}`).replace(/\n/g, '\\n');
-  const lines = ['BEGIN:VCALENDAR', 'VERSION:2.0', `PRODID:-//${t.name}//Team Hub//EN`, `X-WR-CALNAME:${t.name} ${t.division}`];
-  for (const e of upcoming()) {
+  const lines = ['BEGIN:VCALENDAR', 'VERSION:2.0', `PRODID:-//${t.name}//Team Hub//EN`, 'CALSCALE:GREGORIAN', `X-WR-CALNAME:${t.name} ${t.division}`, `X-WR-TIMEZONE:${TZ}`];
+  for (const e of events) {
     const d = e.date.replace(/-/g, '');
     lines.push('BEGIN:VEVENT', `UID:${e.id}@wilmot-thunder`, `DTSTAMP:${stamp}`);
-    if (e.start) { lines.push(`DTSTART:${d}T${e.start.replace(':', '')}00`); lines.push(`DTEND:${d}T${(e.end || e.start).replace(':', '')}00`); }
-    else lines.push(`DTSTART;VALUE=DATE:${d}`);
-    lines.push(`SUMMARY:${esc(`${t.name}: ${eventTitle(e)}`)}`);
-    if (e.location) lines.push(`LOCATION:${esc(e.location)}`);
-    if (e.notes) lines.push(`DESCRIPTION:${esc(e.notes)}`);
+    if (e.start) {
+      lines.push(`DTSTART;TZID=${TZ}:${d}T${e.start.replace(':', '')}00`);
+      lines.push(`DTEND;TZID=${TZ}:${d}T${(e.end && e.end > e.start ? e.end : e.start).replace(':', '')}00`);
+    } else { lines.push(`DTSTART;VALUE=DATE:${d}`, `DTEND;VALUE=DATE:${nextDay(e.date)}`); }
+    lines.push(`SUMMARY:${icsEsc(evSummary(e))}`);
+    if (e.location) lines.push(`LOCATION:${icsEsc(e.location)}`);
+    if (e.notes) lines.push(`DESCRIPTION:${icsEsc(e.notes)}`);
     lines.push('END:VEVENT');
   }
   lines.push('END:VCALENDAR');
-  download('wilmot-thunder-schedule.ics', lines.join('\r\n'), 'text/calendar');
+  return lines.join('\r\n');
+}
+export function downloadICS(events, name = 'wilmot-thunder-schedule.ics') {
+  if (!events.length) return toast('No events to export.', 'warn');
+  download(name, icsFor(events), 'text/calendar');
+}
+// Opens Google Calendar with the event filled in, ready to save.
+export function googleLink(e) {
+  const d = e.date.replace(/-/g, '');
+  const dates = e.start ? `${d}T${e.start.replace(':', '')}00/${d}T${(e.end && e.end > e.start ? e.end : e.start).replace(':', '')}00` : `${d}/${nextDay(e.date)}`;
+  const q = new URLSearchParams({ action: 'TEMPLATE', text: evSummary(e), dates, ctz: TZ });
+  if (e.location) q.set('location', e.location);
+  if (e.notes) q.set('details', e.notes);
+  return `https://calendar.google.com/calendar/render?${q}`;
+}
+export const exportICS = () => exportSheet();
+export function exportSheet() {
+  const st = { kind: 'all' };
+  const list = () => upcoming().filter((e) => st.kind === 'all' || (st.kind === 'game' ? e.type === 'game' || e.type === 'tournament' : e.type === st.kind));
+  openSheet({
+    title: 'Add to your calendar',
+    body: () => html`
+      <h4>Which events</h4>
+      <div class="chips">${[['all', 'Everything'], ['game', 'Games'], ['practice', 'Practices']].map(([k, l]) => html`<button class="chip sm ${st.kind === k ? 'on' : ''}" @click=${() => { st.kind = k; render(); }}>${l}</button>`)}</div>
+      <p class="small muted">${list().length} upcoming event${list().length === 1 ? '' : 's'}</p>
+      <h4>Calendar file (.ics)</h4>
+      <button class="btn block" @click=${() => downloadICS(list())}>${icon.download}Download .ics file</button>
+      <p class="tiny muted">Opens in Apple Calendar and Outlook. In Google Calendar, use Settings, then Import & export, then choose this file to add them all at once.</p>
+      <a class="btn ghost block" href="https://calendar.google.com/calendar/r/settings/export" target="_blank" rel="noopener" style="margin-top:6px">Open Google Calendar import</a>
+      <h4>Google Calendar, one event at a time</h4>
+      <div class="list">${list().slice(0, 40).map((e) => html`<a class="item" href=${googleLink(e)} target="_blank" rel="noopener">
+        <span class="grow"><b>${eventTitle(e)}</b><div class="small muted">${fmtDate(e.date)}${e.start ? `, ${fmtTime(e.start)}` : ''}</div></span><span class="chip sm">${icon.plus} Google</span></a>`)}</div>
+      <p class="tiny muted" style="margin-top:8px">Saved copies don't update on their own. If the schedule changes, add the changed events again.</p>`,
+  });
 }
 
 // ── Schedule page ─────────────────────────────────────────────────────────
@@ -282,7 +325,7 @@ export function scheduleView() {
   const list = upcoming();
 
   return html`
-    ${appbar('Schedule', { actions: html`${isStaff() ? html`<button class="icon-btn" aria-label="Import schedule" title="Import schedule" @click=${openImport}>${icon.upload}</button>` : nothing}<button class="icon-btn" aria-label="Add to my calendar" title="Add to my phone calendar" @click=${exportICS}>${icon.download}</button>` })}
+    ${appbar('Schedule', { actions: html`${isStaff() ? html`<button class="icon-btn" aria-label="Import schedule" title="Import schedule" @click=${openImport}>${icon.upload}</button>` : nothing}<button class="icon-btn" aria-label="Add to my calendar" title="Add to my calendar" @click=${exportSheet}>${icon.download}</button>` })}
     <main class="page">
       ${seg([['month', 'Calendar'], ['list', 'Upcoming']], v.mode, (k) => { v.mode = k; render(); })}
       ${v.mode === 'month' ? html`

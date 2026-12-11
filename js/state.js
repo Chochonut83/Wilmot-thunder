@@ -45,11 +45,19 @@ export function stateOf(g) {
 
 // ── rendering ──────────────────────────────────────────────────────────────
 let root = null; let viewFn = null; let queued = false;
+const afterQ = [];
 export function mount(el, fn) { root = el; viewFn = fn; render(); }
 export function render() {
   if (queued) return; queued = true;
-  requestAnimationFrame(() => { queued = false; if (root) litRender(viewFn(), root); });
+  requestAnimationFrame(() => {
+    queued = false;
+    if (root) litRender(viewFn(), root);
+    afterQ.splice(0).forEach((fn) => { try { fn(); } catch (e) { console.error(e); } });
+  });
 }
+// Run once after the next render (for animations that need the new DOM).
+export function afterRender(fn) { afterQ.push(fn); }
+export const reducedMotion = () => window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
 export function nav(hash) { if (location.hash !== hash) location.hash = hash; else render(); }
 
 let toastTimer;
