@@ -1,0 +1,74 @@
+rules_version = '2';
+
+// Wilmot Thunder access model
+// • Everyone signs in anonymously, then joins the team with a code.
+// • codes/{CODE} maps a code to { teamId, role }. Nobody can read or list codes,
+//   so codes can't be discovered — they can only be typed in.
+// • Joining writes teams/{team}/members/{uid}; the rule checks the typed code
+//   exists and matches the role being claimed.
+// • Staff can read and change everything. Parents can read everything except
+//   private settings and other members, and can write availability (RSVPs).
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function signedIn() { return request.auth != null; }
+    function teamPath(t) { return /databases/$(database)/documents/teams/$(t); }
+    function memberDoc(t) { return /databases/$(database)/documents/teams/$(t)/members/$(request.auth.uid); }
+    function isMember(t) { return signedIn() && exists(memberDoc(t)); }
+    function isStaff(t) { return isMember(t) && get(memberDoc(t)).data.role == 'staff'; }
+    function setupPath(t) { return /databases/$(database)/documents/teams/$(t)/private/setup; }
+    function firstSetup(t) { return signedIn() && !exists(setupPath(t)) && existsAfter(setupPath(t)); }
+
+    match /codes/{code} {
+      allow get, list: if false;
+      allow create: if firstSetup(request.resource.data.teamId) || isStaff(request.resource.data.teamId);
+      allow delete: if isStaff(resource.data.teamId);
+      allow update: if false;
+    }
+
+    match /teamsPublic/{t} {
+      allow read: if signedIn();
+      allow create: if firstSetup(t);
+      allow update: if isStaff(t);
+    }
+
+    match /teams/{t} {
+      allow read: if isMember(t);
+      allow write: if isStaff(t);
+
+      match /private/{docId} {
+        allow read: if isStaff(t);
+        allow create: if (docId == 'setup' && signedIn() && !exists(setupPath(t)))
+                      || (docId == 'codes' && firstSetup(t))
+                      || isStaff(t);
+        allow update, delete: if isStaff(t);
+      }
+
+      match /members/{memberId} {
+        allow read: if signedIn() && (memberId == request.auth.uid || isStaff(t));
+        allow create: if signedIn() && memberId == request.auth.uid
+          && request.resource.data.role in ['staff', 'parent']
+          && getAfter(/databases/$(database)/documents/codes/$(request.resource.data.code)).data.teamId == t
+          && getAfter(/databases/$(database)/documents/codes/$(request.resource.data.code)).data.role == request.resource.data.role;
+        allow update: if isStaff(t) || (memberId == request.auth.uid
+          && request.resource.data.role == resource.data.role
+          && request.resource.data.code == resource.data.code);
+        allow delete: if signedIn() && (memberId == request.auth.uid || isStaff(t));
+      }
+
+      match /rsvps/{rsvpId} {
+        allow read: if isMember(t);
+        allow create, update: if isStaff(t) || (isMember(t)
+          && request.resource.data.status in ['yes', 'no', 'maybe']
+          && request.resource.data.playerId is string
+          && request.resource.data.eventId is string
+          && rsvpId == request.resource.data.eventId + '_' + request.resource.data.playerId);
+        allow delete: if isStaff(t);
+      }
+
+      match /{col}/{docId} {
+        allow read: if isMember(t) && col in ['players', 'events', 'games', 'opponents', 'settings'];
+        allow write: if isStaff(t) && col in ['players', 'events', 'games', 'opponents', 'settings'];
+      }
+    }
+  }
+}

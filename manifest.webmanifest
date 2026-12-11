@@ -1,0 +1,14 @@
+{
+  "name": "Wilmot Thunder",
+  "short_name": "Thunder",
+  "description": "Wilmot Thunder team hub: live scoring, stats, schedule and availability.",
+  "start_url": "./#/home",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#06122A",
+  "theme_color": "#0B1F3A",
+  "icons": [
+    { "src": "assets/icon-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "assets/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any maskable" }
+  ]
+}
