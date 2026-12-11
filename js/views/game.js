@@ -4,6 +4,7 @@ import { fieldSVG, nearestPos, sprayDots, sprayLegend } from '../field.js';
 import { POSITIONS, POS_NUM, NUM_POS, RESULTS, defaultMoves, ordinal, ipStr, batDerived, fmt3 } from '../engine.js';
 import { lineScoreTable } from './games.js';
 import { newId } from '../store.js';
+import { readImage, parseRoster } from '../ocr.js';
 
 const BASE_LABEL = { 0: 'Out', 1: '1B', 2: '2B', 3: '3B', 4: 'Home' };
 export const RUN_OPTS = [0, 3, 4, 5, 6, 7, 8, 10];
@@ -505,10 +506,87 @@ function oppRosterTools(g) {
     <div class="row"><input class="in" style="width:76px;flex:none" inputmode="numeric" placeholder="#" .value=${st.number} @input=${(e) => { st.number = e.target.value.replace(/\D/g, ''); }}>
       <input class="in grow" placeholder="Name (optional)" .value=${st.name} @input=${(e) => { st.name = e.target.value; }} @keydown=${(e) => { if (e.key === 'Enter') add(); }}>
       <button class="btn" aria-label="Add player" @click=${add}>${icon.plus}</button></div>
+    <label class="btn block" style="margin-top:12px">${icon.upload}Import from photo or screenshot
+      <input type="file" accept="image/*" hidden @change=${(e) => { const f = e.target.files[0]; e.target.value = ''; if (f) photoImportSheet(g, f); }}></label>
     <div class="row" style="margin-top:10px;flex-wrap:wrap"><button class="btn ghost sm" @click=${quick}>Add 9 unnamed batters</button>
     <span class="tiny muted grow">Don’t know their names? Start with placeholders and rename later. Rosters are saved for the next time you play them.</span></div>
     ${(g.oppRoster || []).length ? html`<div class="chips" style="margin-top:12px">${g.oppRoster.map((p) => html`<button class="chip sm" style="background:#0B1F3A;color:#cfe0ff;border-color:#2d4c7c" @click=${() => rename(p)}>${p.number != null ? `#${p.number} ` : ''}${p.name}</button>`)}</div><p class="tiny muted" style="margin:6px 0 0">Tap a player to rename them.</p>` : nothing}
   </div>`;
+}
+
+// ── import opponent roster from a photo ───────────────────────────────────
+function photoImportSheet(g, file) {
+  const started = (g.log || []).length > 0;
+  const current = g.oppRoster || [];
+  const onlyPlaceholders = current.every((p) => /^Batter \d+$/.test(p.name));
+  const st = { url: URL.createObjectURL(file), status: 'Preparing photo', progress: 0, rows: null, err: '', busy: true, replace: !started && onlyPlaceholders, asOrder: !started, setDef: !started };
+  readImage(file, (m) => { st.status = m.status; st.progress = m.progress; render(); })
+    .then((text) => {
+      st.rows = parseRoster(text);
+      st.err = st.rows.length ? '' : 'No names or numbers found. Try a closer, straighter photo in good light, or type the players in.';
+    })
+    .catch((e) => { console.error(e); st.err = "The text reader couldn't load. Check your connection and try again."; })
+    .finally(() => { st.busy = false; render(); });
+
+  const kept = () => (st.rows || []).filter((r) => r.keep && (r.name.trim() || r.number != null));
+  const save = async () => {
+    const rows = kept();
+    if (!rows.length) return toast('Tick at least one player.', 'warn');
+    let roster = st.replace && !started ? [] : current.map((p) => ({ ...p }));
+    const ids = [];
+    for (const r of rows) {
+      const number = r.number === '' || r.number == null ? null : +r.number;
+      const name = r.name.trim() || (number != null ? `#${number}` : 'Player');
+      const match = number != null && roster.find((p) => p.number === number);
+      if (match) { match.name = name; ids.push(match.id); }
+      else { const p = { id: `o_${newId()}`, name, number }; roster.push(p); ids.push(p.id); }
+    }
+    const patch = { oppRoster: roster };
+    if (!started) {
+      const keepIds = new Set(roster.map((p) => p.id));
+      const prevOrder = (g.lineups?.them || []).filter((id) => keepIds.has(id) && !ids.includes(id));
+      patch.lineups = { ...(g.lineups || {}), them: st.asOrder ? [...ids, ...prevOrder] : [...prevOrder, ...ids] };
+      if (st.setDef) {
+        const def = Object.fromEntries(Object.entries(g.defense?.them || {}).filter(([, id]) => keepIds.has(id)));
+        rows.forEach((r, i) => { if (r.pos) def[r.pos] = ids[i]; });
+        patch.defense = { ...(g.defense || {}), them: def };
+      }
+    }
+    await guard(() => S.store.batch([
+      { col: 'games', id: g.id, data: patch },
+      ...(g.opponentId ? [{ col: 'opponents', id: g.opponentId, data: { name: g.opponent, players: roster } }] : []),
+    ]), `${rows.length} player${rows.length === 1 ? '' : 's'} added`);
+    URL.revokeObjectURL(st.url);
+    closeSheet();
+  };
+  const hasPos = () => (st.rows || []).some((r) => r.keep && r.pos);
+  openSheet({
+    title: 'Import roster',
+    body: () => html`
+      <img src=${st.url} alt="Roster photo" style="width:100%;max-height:180px;object-fit:contain;border-radius:12px;background:var(--ice)">
+      ${st.busy ? html`<div style="margin:16px 0"><div class="row between small"><b>${st.status}…</b><span class="muted">${Math.round(st.progress * 100)}%</span></div>
+          <div class="avail-bar" style="margin-top:6px"><i style="width:${Math.round(st.progress * 100)}%;background:var(--royal)"></i></div>
+          <p class="tiny muted">The first time takes a little longer while the text reader downloads.</p></div>` : nothing}
+      ${st.err ? html`<p class="err" style="margin-top:14px">${st.err}</p>` : nothing}
+      ${st.rows?.length ? html`
+        <p class="small muted" style="margin:14px 0 8px">Check each line and fix anything misread. Untick lines that aren't players.</p>
+        <div class="list">${st.rows.map((r, i) => html`<div class="item" style="gap:8px;padding:8px 10px;${r.keep ? '' : 'opacity:.55'}">
+          <input type="checkbox" aria-label="Include" .checked=${r.keep} @change=${(e) => { r.keep = e.target.checked; render(); }} style="width:20px;height:20px;flex:none">
+          <input class="in" style="width:54px;flex:none;min-height:38px;padding:6px" inputmode="numeric" aria-label="Number" placeholder="#" .value=${r.number ?? ''} @input=${(e) => { const v = e.target.value.replace(/\D/g, ''); r.number = v === '' ? null : +v; }}>
+          <input class="in grow" style="min-height:38px;padding:6px 8px;min-width:0" aria-label="Name" .value=${r.name} @input=${(e) => { r.name = e.target.value; }}>
+          <select class="in" style="width:62px;flex:none;min-height:38px;padding:4px" aria-label="Position" @change=${(e) => { r.pos = e.target.value || null; render(); }}>
+            <option value="">–</option>${POSITIONS.map((p) => html`<option ?selected=${r.pos === p}>${p}</option>`)}</select>
+          <span class="tiny muted" style="width:14px;flex:none">${i + 1}</span>
+        </div>`)}</div>
+        <button class="btn ghost sm" style="margin-top:10px" @click=${() => { st.rows.push({ number: null, name: '', pos: null, keep: true }); render(); }}>${icon.plus}Add a line</button>
+        <div class="stack small" style="margin-top:14px">
+          ${!started && current.length ? html`<label class="row"><input type="checkbox" .checked=${st.replace} @change=${(e) => { st.replace = e.target.checked; }}> Replace the ${current.length} players already listed</label>` : nothing}
+          ${!started ? html`<label class="row"><input type="checkbox" .checked=${st.asOrder} @change=${(e) => { st.asOrder = e.target.checked; }}> Use this order as their batting order</label>` : nothing}
+          ${!started && hasPos() ? html`<label class="row"><input type="checkbox" .checked=${st.setDef} @change=${(e) => { st.setDef = e.target.checked; }}> Put players at the positions shown</label>` : nothing}
+          ${started ? html`<p class="tiny muted">The game has started, so new players are added to the roster for substitutions. Players whose number is already listed get their name updated.</p>` : nothing}
+        </div>` : nothing}`,
+    foot: () => html`<button class="btn ghost" @click=${() => { URL.revokeObjectURL(st.url); closeSheet(); }}>Cancel</button><button class="btn" ?disabled=${st.busy || !kept().length} @click=${save}>Add ${kept().length || ''} players</button>`,
+  });
 }
 
 // ── plays tab ─────────────────────────────────────────────────────────────
