@@ -7,6 +7,12 @@ import { seedDemo } from './demo-data.js';
 export const COLLECTIONS = ['players', 'events', 'games', 'rsvps', 'opponents', 'settings', 'members'];
 const SESSION_KEY = `wt-session-${TEAM.id}`;
 
+// Codes are letters, numbers and dashes. Strip quotes, spaces and other characters
+// that sneak in when a code is copied from the Firebase console or a message.
+export const normalizeCode = (code) => String(code || '').toUpperCase()
+  .replace(/[\u2010-\u2015\u2212]/g, '-')
+  .replace(/[^A-Z0-9-]/g, '');
+
 const uid = () => Math.random().toString(36).slice(2, 10) + Date.now().toString(36).slice(-4);
 export const newId = uid;
 const clean = (o) => JSON.parse(JSON.stringify(o, (k, v) => (v === undefined ? null : v)));
@@ -48,7 +54,7 @@ function demoStore() {
     },
     async needsSetup() { return false; },
     async join(code, profile) {
-      const c = String(code || '').trim().toUpperCase();
+      const c = normalizeCode(code);
       const role = c === db.codes.staff.toUpperCase() ? 'staff' : c === db.codes.parent.toUpperCase() ? 'parent' : null;
       if (!role) throw new Error("That code doesn't match. Check with your coach and try again.");
       const id = uid();
@@ -154,9 +160,15 @@ async function firebaseStore() {
       return api.session;
     },
     async join(code, profile) {
-      const u = await ensureUser();
-      const c = String(code || '').trim().toUpperCase();
+      let u;
+      try { u = await ensureUser(); } catch (e) {
+        if (/operation-not-allowed|admin-restricted/.test(e.code || '')) throw new Error('Sign-in is turned off for this app. In Firebase, turn on Authentication → Sign-in method → Anonymous.');
+        throw new Error(`Couldn't sign in (${e.code || e.message}). Check your connection and try again.`);
+      }
+      const c = normalizeCode(code);
+      if (!c) throw new Error('Enter the team code from your coach.');
       const ref = docRef('members', u.uid);
+      const errs = [];
       for (const role of ['staff', 'parent']) {
         try {
           try { await fsM.deleteDoc(ref); } catch { /* not a member yet */ }
@@ -164,9 +176,11 @@ async function firebaseStore() {
           await fsM.setDoc(ref, data);
           api.session = { uid: u.uid, ...data };
           return api.session;
-        } catch { /* code/role mismatch, try the next role */ }
+        } catch (e) { errs.push(e.code || e.message); }
       }
-      throw new Error("That code doesn't match. Check with your coach and try again.");
+      const other = errs.find((x) => x !== 'permission-denied');
+      if (other) throw new Error(`Couldn't reach the team database (${other}). Check your connection and try again.`);
+      throw new Error(`"${c}" doesn't match a team code. Check with your coach and try again.`);
     },
     async updateMe(patch) {
       await fsM.updateDoc(docRef('members', api.session.uid), clean(patch));
