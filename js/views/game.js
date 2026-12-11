@@ -233,6 +233,27 @@ function runnerRows(s, nm, st, includeBatter, std = null) {
   })}`;
 }
 
+// Fielder chips: show who is playing each position, so the scorer taps a player.
+function fielderChip(s, nm, side, p, on, onTap) {
+  const id = s.def[side][p];
+  return html`<button class="fchip ${on ? 'on' : ''}" @click=${onTap}><b>${p}</b><span>${id ? `#${nm.num(id) ?? ''} ${nm.short(id)}` : 'Not set'}</span></button>`;
+}
+function fielderSeq(s, nm, side, seq) {
+  if (!seq.length) return html`<span class="muted small">Tap the fielders in order</span>`;
+  return html`${seq.map((n, i) => { const p = NUM_POS[n]; const id = s.def[side][p]; return html`${i ? html`<span class="muted">→</span>` : nothing}<span class="fseq-p"><b>${p}</b> ${id ? nm.short(id) : ''}</span>`; })}`;
+}
+// Sequence builder (who fielded it, who threw to whom) + error picker
+function fieldingPicker(s, nm, side, st, { seqLabel = 'Who made the play?', hint = 'Tap in order: who fielded it, then who they threw to.', showSeq = true, showErr = true } = {}) {
+  return html`
+    ${showSeq ? html`<h4>${seqLabel}</h4><p class="tiny muted" style="margin:-4px 0 6px">${hint}</p>
+      <div class="fseq">${fielderSeq(s, nm, side, st.fld)}<span class="grow"></span>
+        ${st.fld.length ? html`<button class="chip sm" @click=${() => { st.fld = st.fld.slice(0, -1); render(); }}>Back</button><button class="chip sm" @click=${() => { st.fld = []; render(); }}>Clear</button>` : nothing}</div>
+      <div class="fgrid">${POSITIONS.map((p) => fielderChip(s, nm, side, p, st.fld.includes(POS_NUM[p]), () => { st.fld = [...st.fld, POS_NUM[p]]; render(); }))}</div>` : nothing}
+    ${showErr ? html`<h4>Error</h4>
+      <div class="fgrid"><button class="fchip ${!st.err ? 'on' : ''}" @click=${() => { st.err = null; render(); }}><b>None</b><span>No error</span></button>
+        ${POSITIONS.map((p) => fielderChip(s, nm, side, p, st.err === POS_NUM[p], () => { st.err = st.err === POS_NUM[p] ? null : POS_NUM[p]; render(); }))}</div>` : nothing}`;
+}
+
 const RES_GROUPS = [
   ['Hits', ['1B', '2B', '3B', 'HR']],
   ['Outs', ['GO', 'FO', 'LO', 'PO']],
@@ -261,9 +282,13 @@ function bipSheet(g, s) {
   const nm = namer(g);
   const st = { loc: null, res: null, traj: null, fld: [], err: null, hard: false, moves: [], inside: false };
   const pick = (res) => { st.res = res; st.traj = TRAJ_DEF[res]; st.moves = defaultMoves(s.bases, res, s.outs); st.fld = suggestFielders(res, st.loc); st.err = res === 'E' ? st.fld[0] : null; render(); };
+  // On an error, the player who fielded it is charged unless the scorer picks someone else
+  const fixErr = () => { if (st.res === 'E' && st.fld.length && !st.err) st.err = st.fld[st.fld.length - 1]; };
   const needsFld = () => st.res && !RESULTS[st.res]?.hit;
   const save = () => {
     if (!st.res) return toast('Pick what happened.', 'warn');
+    fixErr();
+    if (st.res === 'E' && !st.err) return toast('Pick who made the error.', 'warn');
     closeSheet();
     push(g, { t: 'pitch', k: 'X', play: { res: st.res, traj: st.traj, fld: st.fld.length ? st.fld : null, err: st.err, loc: st.loc, hard: st.hard || null, inside: st.inside || null, moves: st.moves } });
   };
@@ -282,11 +307,11 @@ function bipSheet(g, s) {
         <div class="chips">${[['GB', 'Ground ball'], ['LD', 'Line drive'], ['FB', 'Fly ball'], ['PU', 'Pop up'], ['BU', 'Bunt']].map(([k, l]) => html`<button class="chip sm ${st.traj === k ? 'on' : ''}" @click=${() => { st.traj = k; render(); }}>${l}</button>`)}
           <button class="chip sm ${st.hard ? 'on' : ''}" @click=${() => { st.hard = !st.hard; render(); }}>Hard hit</button>
           ${st.res === 'HR' ? html`<button class="chip sm ${st.inside ? 'on' : ''}" @click=${() => { st.inside = !st.inside; render(); }}>Inside the park</button>` : nothing}</div>
-        ${needsFld() ? html`<h4>Fielders, in order</h4>
-          <div class="fseq"><span class="s">${st.fld.length ? st.fld.join('-') : '–'}</span><span class="grow"></span><button class="chip sm" @click=${() => { st.fld = []; render(); }}>Clear</button></div>
-          <div class="chips" style="margin-top:6px">${POSITIONS.map((p) => html`<button class="chip sm" @click=${() => { st.fld = [...st.fld, POS_NUM[p]]; if (st.res === 'E') st.err = POS_NUM[p]; render(); }}>${POS_NUM[p]} ${p}</button>`)}</div>` : nothing}
-        <h4>Error charged</h4>
-        <div class="chips"><button class="chip sm ${!st.err ? 'on' : ''}" @click=${() => { st.err = null; render(); }}>None</button>${POSITIONS.map((p) => html`<button class="chip sm ${st.err === POS_NUM[p] ? 'on' : ''}" @click=${() => { st.err = POS_NUM[p]; render(); }}>${p}</button>`)}</div>
+        ${fieldingPicker(s, nm, s.fieldSide, st, {
+          showSeq: needsFld(),
+          seqLabel: st.res === 'E' ? 'Who fielded it?' : 'Who made the out?',
+          hint: ['FO', 'LO', 'PO', 'SF'].includes(st.res) ? 'Tap the player who caught it.' : 'Tap in order: who fielded it, then who they threw to. The last player gets the putout.',
+        })}
       ` : nothing}`,
     foot: () => html`<button class="btn ghost" @click=${closeSheet}>Cancel</button><button class="btn" ?disabled=${!st.res} @click=${save}>Save play</button>`,
   });
@@ -309,19 +334,42 @@ function runnerSheet(g, s, base) {
         ${item('WP', 'Wild pitch', () => go('WP', st.to))}
         ${item('PB', 'Passed ball', () => go('PB', st.to))}
         ${item('IL', 'Illegal pitch', () => go('BK', st.to))}
-        ${item('E', 'Error', () => go('E', st.to, { err: st.err }), html`Charged to <select class="in" style="display:inline-block;width:auto;min-height:30px;padding:2px 6px" @click=${(e) => e.stopPropagation()} @change=${(e) => { st.err = +e.target.value; }}>${POSITIONS.map((p) => html`<option value=${POS_NUM[p]} ?selected=${POS_NUM[p] === st.err}>${p}</option>`)}</select>`)}
+        ${item('E', 'Error', () => runnerFieldSheet(g, s, base, 'E', st.to), 'Pick who made the error')}
         ${item('DI', 'Defensive indifference', () => go('DI', st.to))}
         ${item('ADV', 'Advanced on the play', () => go('ADV', st.to), 'Took the extra base on a throw or a play elsewhere, no error')}
       </div>
       <h4>Out</h4>
       <div class="menu">
-        ${item('CS', 'Caught stealing', () => go('CS', 0))}
-        ${item('PK', 'Picked off', () => go('PK', 0))}
-        ${item('OUT', 'Out on the bases', () => go('OUT', 0), 'Passed a runner, interference, missed base')}
+        ${item('CS', 'Caught stealing', () => runnerFieldSheet(g, s, base, 'CS', 0), 'Pick who threw and who tagged')}
+        ${item('PK', 'Picked off', () => runnerFieldSheet(g, s, base, 'PK', 0), 'Pick who threw and who tagged')}
+        ${item('OUT', 'Out on the bases', () => runnerFieldSheet(g, s, base, 'OUT', 0), 'Thrown or tagged out, passed a runner, missed base')}
       </div>
       <h4>Substitute</h4>
       <div class="menu">${item(html`${icon.swap}`, 'Pinch runner', () => subSheet(g, s, s.batSide, s.lineup[s.batSide].indexOf(r.id), true))}</div>
     `,
+  });
+}
+
+// Outs and errors on the bases: who threw, who tagged, or who made the error
+function runnerFieldSheet(g, s, base, kind, to) {
+  const nm = namer(g);
+  const side = s.fieldSide;
+  const r = s.bases[base];
+  const cover = [0, 4, 6, 5, 2][Math.min(base + 1, 4)]; // usual fielder covering the next base
+  const suggest = { CS: base === 3 ? [1, 2] : [2, cover], PK: [1, [3, 4, 5][base - 1] || 3], OUT: [] }[kind] || [];
+  const st = { fld: kind === 'E' ? [] : suggest, err: null };
+  const title = { CS: 'Caught stealing', PK: 'Picked off', OUT: 'Out on the bases', E: 'Error' }[kind];
+  openSheet({
+    title,
+    body: () => html`<p class="muted small" style="margin-top:0">${nm.full(r.id)} ${kind === 'E' ? `to ${BASE_LABEL[to]} on an error.` : `out, from ${BASE_LABEL[base]}.`}</p>
+      ${fieldingPicker(s, nm, side, st, kind === 'E'
+        ? { showSeq: false }
+        : { showErr: false, seqLabel: 'Who made the out?', hint: 'Tap in order: who threw it, then who made the tag. Skip if nobody touched the ball.' })}`,
+    foot: () => html`<button class="btn ghost" @click=${closeSheet}>Cancel</button><button class="btn" @click=${() => {
+      if (kind === 'E' && !st.err) return toast('Pick who made the error.', 'warn');
+      closeSheet();
+      push(g, { t: 'run', kind, moves: [{ from: base, to }], fld: st.fld.length ? st.fld : null, err: st.err });
+    }}>Save</button>`,
   });
 }
 
@@ -333,7 +381,7 @@ function allRunnersSheet(g, s) {
     body: () => html`
       <h4>Why</h4>
       <div class="chips">${[['WP', 'Wild pitch'], ['PB', 'Passed ball'], ['BK', 'Illegal pitch'], ['SB', 'Double steal'], ['E', 'Error'], ['ADV', 'Other']].map(([k, l]) => html`<button class="chip sm ${st.kind === k ? 'on' : ''}" @click=${() => { st.kind = k; render(); }}>${l}</button>`)}</div>
-      ${st.kind === 'E' ? html`<h4>Error charged to</h4><div class="chips">${POSITIONS.map((p) => html`<button class="chip sm ${st.err === POS_NUM[p] ? 'on' : ''}" @click=${() => { st.err = POS_NUM[p]; render(); }}>${p}</button>`)}</div>` : nothing}
+      ${st.kind === 'E' ? fieldingPicker(s, nm, s.fieldSide, st, { showSeq: false }) : nothing}
       <h4>Runners</h4>${runnerRows(s, nm, st, false)}`,
     foot: () => html`<button class="btn block" @click=${() => { closeSheet(); push(g, { t: 'run', kind: st.kind, moves: st.moves.filter((m) => m.to !== m.from), err: st.kind === 'E' ? st.err : null }); }}>Save</button>`,
   });
@@ -673,6 +721,14 @@ function boxTab(g, s) {
     return html`<div class="table-wrap" style="margin-top:10px"><table class="stats"><thead><tr><th>Pitching</th><th>IP</th><th>H</th><th>R</th><th>ER</th><th>BB</th><th>SO</th><th>HR</th><th>Pitches</th><th>Strikes</th></tr></thead>
       <tbody>${ids.map((id) => { const p = s.stats.pit[id]; return html`<tr><td>${nm.short(id)}</td><td>${ipStr(p.OUTS)}</td><td>${p.H}</td><td>${p.R}</td><td>${p.ER}</td><td>${p.BB}</td><td>${p.SO}</td><td>${p.HR}</td><td>${p.NP}</td><td>${p.S}</td></tr>`; })}</tbody></table></div>`;
   };
+  const fldTable = (side) => {
+    const ids = Object.keys(s.stats.fld).filter((id) => (side === 'us' ? !!player(id) : !player(id)));
+    const rows = ids.map((id) => ({ id, f: s.stats.fld[id] })).filter(({ f }) => f.PO + f.A + f.E + f.DP + f.PB);
+    if (!rows.length) return nothing;
+    const pos = (id) => { const p = []; for (const sd of [s.def[side], g.defense?.[side] || {}]) for (const [k, v] of Object.entries(sd)) if (v === id && !p.includes(k)) p.push(k); return p.join('/'); };
+    return html`<div class="table-wrap" style="margin-top:10px"><table class="stats"><thead><tr><th>Fielding</th><th>PO</th><th>A</th><th>E</th><th>DP</th>${side === 'us' ? html`<th>PB</th><th>CS</th>` : nothing}</tr></thead>
+      <tbody>${rows.sort((a, b) => (b.f.PO + b.f.A) - (a.f.PO + a.f.A)).map(({ id, f }) => html`<tr><td>${nm.short(id)} <span class="muted tiny">${pos(id)}</span></td><td>${f.PO}</td><td>${f.A}</td><td>${f.E}</td><td>${f.DP}</td>${side === 'us' ? html`<td>${f.PB}</td><td>${f.CSC}</td>` : nothing}</tr>`)}</tbody></table></div>`;
+  };
   const dots = sprayDots(s.feed.filter((f) => f.kind === 'pa' && f.side === 'us'));
   const final = g.status === 'final';
   return html`
@@ -683,7 +739,7 @@ function boxTab(g, s) {
     </div>
     ${final && (g.log || []).length ? recapView(g, s) : nothing}
     <div class="panel" style="margin:12px;padding:8px 0">${lineScoreTable(g, s, { short: false })}</div>
-    ${sides.map((side) => html`<div style="margin:16px 12px">${batTable(side)}${pitTable(side === 'us' ? 'them' : 'us')}</div>`)}
+    ${sides.map((side) => html`<div style="margin:16px 12px">${batTable(side)}${pitTable(side === 'us' ? 'them' : 'us')}${fldTable(side === 'us' ? 'them' : 'us')}</div>`)}
     ${dots.length ? html`<div class="section-h" style="margin:20px 12px 8px"><h2><span class="slant">Thunder spray chart</span></h2></div>
       <div style="margin:0 12px;border-radius:14px;overflow:hidden">${fieldSVG({ dots, crop: [0, 18, 100, 76] })}</div>${sprayLegend()}` : nothing}
     <div class="section-h no-print" style="margin:24px 12px 8px"><h2><span class="slant">Play-by-play</span></h2></div>

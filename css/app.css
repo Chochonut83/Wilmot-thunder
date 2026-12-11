@@ -531,6 +531,14 @@ table.stats td a { color: inherit; text-decoration: none; }
 .mini-field { max-width: 340px; margin: 0 auto; border-radius: 14px; overflow: hidden; background: var(--navy); }
 .fseq { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; min-height: 40px; }
 .fseq .s { font-family: var(--display); font-weight: 800; font-size: 22px; color: var(--navy); }
+.fseq-p { font-weight: 600; }
+.fseq-p b { font-family: var(--display); font-weight: 800; color: var(--royal); }
+.fgrid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
+.fchip { border: 1.5px solid var(--line); background: var(--white); border-radius: 10px; padding: 6px 8px; text-align: left; display: flex; flex-direction: column; min-height: 50px; min-width: 0; }
+.fchip b { font-family: var(--display); font-weight: 800; font-size: 16px; color: var(--royal); line-height: 1.1; }
+.fchip span { font-size: 12.5px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; color: var(--ink-2); }
+.fchip.on { background: var(--navy); border-color: var(--navy); }
+.fchip.on b { color: var(--spark); } .fchip.on span { color: #fff; }
 
 /* Lineup editor */
 .lu-row { display: flex; align-items: center; gap: 10px; padding: 10px 12px; border-top: 1px solid var(--line); background: var(--white); }
