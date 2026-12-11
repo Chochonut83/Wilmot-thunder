@@ -2,6 +2,7 @@ import { html, nothing, S, render, nav, isStaff, toast, guard, openSheet, closeS
 import { appbar, tabbar, icon, jersey, seg } from '../ui.js';
 import { newId } from '../store.js';
 import { startGameFromEvent } from './games.js';
+import { FUNCTIONS_BASE, TEAM } from '../config.js';
 
 // ── RSVP helpers ──────────────────────────────────────────────────────────
 export const rsvpOf = (eventId, playerId) => S.data.rsvps.find((r) => r.eventId === eventId && r.playerId === playerId);
@@ -283,13 +284,36 @@ export function googleLink(e) {
   if (e.notes) q.set('details', e.notes);
   return `https://calendar.google.com/calendar/render?${q}`;
 }
+// Live calendar subscription (served by the team's Firebase function)
+const calConf = () => S.data.settings.find((x) => x.id === 'calendar');
+const randToken = () => Array.from(crypto.getRandomValues(new Uint8Array(18)), (b) => b.toString(36).padStart(2, '0')).join('').slice(0, 28);
+export const calendarLink = () => (calConf()?.token ? `${FUNCTIONS_BASE}/calendar?team=${TEAM.id}&t=${calConf().token}` : null);
+export async function ensureCalendarLink() {
+  if (calendarLink() || !isStaff() || S.store.mode === 'demo') return;
+  await S.store.put('settings', 'calendar', { token: randToken(), createdAt: Date.now() });
+}
+export const resetCalendarLink = () => guard(() => S.store.put('settings', 'calendar', { token: randToken(), createdAt: Date.now() }), 'New calendar link made');
+const webcal = (url) => url.replace(/^https:/, 'webcal:');
+
 export const exportICS = () => exportSheet();
 export function exportSheet() {
   const st = { kind: 'all' };
   const list = () => upcoming().filter((e) => st.kind === 'all' || (st.kind === 'game' ? e.type === 'game' || e.type === 'tournament' : e.type === st.kind));
+  ensureCalendarLink().catch((e) => console.warn(e));
+  const copy = async (url) => { try { await navigator.clipboard.writeText(url); toast('Calendar link copied'); } catch { prompt('Copy this calendar link:', url); } };
   openSheet({
     title: 'Add to your calendar',
     body: () => html`
+      <h4>Subscribe, and it updates itself</h4>
+      ${calendarLink() ? html`
+        <p class="small muted" style="margin-top:0">Subscribe once and new games, changes and cancellations show up in your calendar automatically. Google Calendar checks for changes every few hours; Apple Calendar more often.</p>
+        <div class="stack">
+          <a class="btn block" href=${`https://calendar.google.com/calendar/r?cid=${encodeURIComponent(webcal(calendarLink()))}`} target="_blank" rel="noopener">${icon.cal}Subscribe in Google Calendar</a>
+          <a class="btn ghost block" href=${webcal(calendarLink())}>${icon.cal}Subscribe on iPhone, iPad or Mac</a>
+          <button class="btn ghost block" @click=${() => copy(calendarLink())}>${icon.link}Copy link for Outlook or other apps</button>
+        </div>`
+        : html`<p class="small muted" style="margin-top:0">${S.store.mode === 'demo' ? 'Subscription links work on the real team app.' : isStaff() ? 'Making your team calendar link…' : 'Ask a coach to open this screen once to switch on the team calendar link.'}</p>`}
+      <h4 style="margin-top:22px">Or add a copy (doesn't update)</h4>
       <h4>Which events</h4>
       <div class="chips">${[['all', 'Everything'], ['game', 'Games'], ['practice', 'Practices']].map(([k, l]) => html`<button class="chip sm ${st.kind === k ? 'on' : ''}" @click=${() => { st.kind = k; render(); }}>${l}</button>`)}</div>
       <p class="small muted">${list().length} upcoming event${list().length === 1 ? '' : 's'}</p>

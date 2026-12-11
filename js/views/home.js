@@ -5,6 +5,7 @@ import { sortedGames, gameResult } from './games.js';
 import { season } from './stats.js';
 import { badgeFor } from '../teams.js';
 import { buildRecap } from '../recap.js';
+import { notifyNudge } from '../push.js';
 
 export function homeView() {
   const t = team();
@@ -39,6 +40,7 @@ export function homeView() {
         <span class="tag live">Live</span>${badgeFor('them', g, 30)}<div class="grow"><b>${g.homeAway === 'away' ? '@' : 'vs'} ${g.opponent}</b><div class="small" style="color:#9fb2d1">${s.half ? 'Bottom' : 'Top'} ${s.inning}, ${s.outs} out${s.outs === 1 ? '' : 's'}</div></div>
         <span class="sc">${s.R.us}–${s.R.them}</span>${icon.chev}</a>`; })}
       ${hero}
+      ${notifyNudge()}
       ${!isStaff() && !mine.length ? html`<a class="panel row" href="#/team" style="margin-top:12px;text-decoration:none;color:inherit">${icon.users}<span class="grow"><b>Pick your player</b><div class="small muted">So you can mark them in or out for games and practices.</div></span>${icon.chev}</a>` : nothing}
 
       <div class="section-h"><h2><span class="slant">${t.division} season</span></h2><a class="small" href="#/stats">Stats</a></div>

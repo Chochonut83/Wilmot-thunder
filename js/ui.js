@@ -38,6 +38,8 @@ export const icon = {
   bat: I(svg`<path d="M20.5 3.5c-1-1-2.4-.6-3.6.6L8 13l3 3 8.9-8.9c1.2-1.2 1.6-2.6.6-3.6z"/><path d="m8 13-4.5 4.5a1.4 1.4 0 0 0 2 2L10 15"/>`),
   camera: I(svg`<path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/>`),
   image: I(svg`<rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="9" cy="10" r="2"/><path d="m21 16-5-5-9 9"/>`),
+  bell: I(svg`<path d="M6 16V11a6 6 0 1 1 12 0v5l1.5 2h-15z"/><path d="M10 20a2 2 0 0 0 4 0"/>`),
+  link: I(svg`<path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1"/><path d="M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1"/>`),
   send: I(svg`<path d="M4 12 20 4l-6 16-3-7z"/><path d="m11 13 9-9"/>`),
   share: I(svg`<path d="M12 3v12M7 8l5-5 5 5"/><path d="M5 13v7h14v-7"/>`),
   runner: I(svg`<circle cx="14" cy="4.5" r="2"/><path d="m7 21 3-6 3 2v5M5 11l3-3h5l3 4 3 1M10 15l2-6"/>`),

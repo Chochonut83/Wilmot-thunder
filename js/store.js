@@ -71,6 +71,9 @@ function demoStore() {
       persist(); emit('members', api.session.uid);
     },
     async signOut() { api.session = null; localStorage.removeItem(SESSION_KEY); },
+    async pushToken() { throw new Error('Notifications work once the app is connected to Firebase (not in demo mode).'); },
+    async addPushToken() {},
+    async removePushToken() {},
     watch(col, cb) {
       if (!subs.has(col)) subs.set(col, new Set());
       subs.get(col).add(cb); cb(list(col));
@@ -132,10 +135,14 @@ async function firebaseStore() {
     session: null,
     async init() {
       if (!user) return null;
-      try {
-        const snap = await fsM.getDoc(docRef('members', user.uid));
-        if (snap.exists()) api.session = { uid: user.uid, ...snap.data() };
-      } catch { api.session = null; }
+      // A weak connection at the field shouldn't sign anyone out: fall back to the saved copy.
+      for (const read of [() => fsM.getDoc(docRef('members', user.uid)), () => fsM.getDocFromCache(docRef('members', user.uid))]) {
+        try {
+          const snap = await read();
+          if (snap.exists()) { api.session = { uid: user.uid, ...snap.data() }; break; }
+          if (snap.metadata && !snap.metadata.fromCache) break; // the server says: not a member
+        } catch (e) { console.warn('member read', e.code || e); }
+      }
       return api.session;
     },
     async needsSetup() {
@@ -185,6 +192,20 @@ async function firebaseStore() {
     async updateMe(patch) {
       await fsM.updateDoc(docRef('members', api.session.uid), clean(patch));
       Object.assign(api.session, patch);
+    },
+    // Push notifications (Firebase Cloud Messaging)
+    async pushToken(vapidKey, registration) {
+      const mM = await import(`https://www.gstatic.com/firebasejs/${V}/firebase-messaging.js`);
+      if (!(await mM.isSupported())) throw new Error("This browser can't receive notifications.");
+      return mM.getToken(mM.getMessaging(app), { vapidKey, serviceWorkerRegistration: registration });
+    },
+    async addPushToken(token) {
+      await fsM.updateDoc(docRef('members', api.session.uid), { pushTokens: fsM.arrayUnion(token) });
+      api.session.pushTokens = [...new Set([...(api.session.pushTokens || []), token])];
+    },
+    async removePushToken(token) {
+      await fsM.updateDoc(docRef('members', api.session.uid), { pushTokens: fsM.arrayRemove(token) });
+      api.session.pushTokens = (api.session.pushTokens || []).filter((x) => x !== token);
     },
     async signOut() {
       try { await fsM.deleteDoc(docRef('members', api.session.uid)); } catch { /* ignore */ }

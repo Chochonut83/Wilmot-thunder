@@ -1,5 +1,7 @@
 import { html, nothing, S, render, isStaff, toast, guard, player, pName, team } from '../state.js';
 import { appbar, tabbar, icon } from '../ui.js';
+import { notifyPanel } from '../push.js';
+import { calendarLink, resetCalendarLink } from './schedule.js';
 
 export function settingsView(onSignOut) {
   const staff = isStaff();
@@ -35,6 +37,9 @@ export function settingsView(onSignOut) {
         <label class="field" style="margin:14px 0 0"><span>Your name</span><input class="in" .value=${S.session.name || ''} @change=${(e) => guard(() => S.store.updateMe({ name: e.target.value.trim() }), 'Name saved')}></label>
       </div>
 
+      <div class="section-h"><h2><span class="slant">Notifications</span></h2></div>
+      ${notifyPanel()}
+
       ${staff ? html`
         <div class="section-h"><h2><span class="slant">Team codes</span></h2></div>
         <div class="panel">
@@ -51,6 +56,12 @@ export function settingsView(onSignOut) {
             <input type="checkbox" class="switch" .checked=${t.parentsCanPost !== false} @change=${(e) => guard(() => S.store.put('settings', 'team', { parentsCanPost: e.target.checked }), e.target.checked ? 'Parents can post' : 'Only coaches can post')}></label>
           <label class="row between"><span><b>Game updates in chat</b><div class="small muted">First pitch, the score after each inning, and the final with the recap headline.</div></span>
             <input type="checkbox" class="switch" .checked=${t.chatGameUpdates !== false} @change=${(e) => guard(() => S.store.put('settings', 'team', { chatGameUpdates: e.target.checked }), 'Saved')}></label>
+        </div>
+
+        <div class="section-h"><h2><span class="slant">Calendar link</span></h2></div>
+        <div class="panel">
+          <p class="small muted" style="margin-top:0">Families subscribe once from Schedule, and their calendar follows every change. Make a new link if the old one was shared outside the team; the old one stops working.</p>
+          ${calendarLink() ? html`<button class="btn ghost sm" @click=${() => { if (confirm('Make a new calendar link? Everyone subscribed to the old one will need to subscribe again.')) resetCalendarLink(); }}>${icon.link}Make a new link</button>` : html`<p class="small muted" style="margin:0">A link is created the first time a coach opens Schedule → Add to your calendar.</p>`}
         </div>
 
         <div class="section-h"><h2><span class="slant">Game defaults</span></h2></div>
