@@ -520,7 +520,7 @@ function noteSheet(g) {
   const st = { text: '' };
   openSheet({
     title: 'Post message',
-    body: () => html`<label class="field"><span>Shows in the play-by-play and the team chat</span><textarea class="in" rows="3" .value=${st.text} @input=${(e) => { st.text = e.target.value; }} placeholder="e.g. Rain delay, resuming in 20 minutes"></textarea></label>`,
+    body: () => html`<label class="field"><span>Shows in the play-by-play, and as a notification for people with game alerts on</span><textarea class="in" rows="3" .value=${st.text} @input=${(e) => { st.text = e.target.value; }} placeholder="e.g. Rain delay, resuming in 20 minutes"></textarea></label>`,
     foot: () => html`<button class="btn block" @click=${() => {
       if (!st.text.trim()) return; closeSheet();
       const at = Date.now();

@@ -52,24 +52,28 @@ async function sendToTeam(team, { type, title, body, link, exceptUid, tag }) {
   return targets.length - bad.length;
 }
 
+// Chat messages (people only)
 exports.notifyMessage = onDocumentCreated('teams/{team}/messages/{id}', async (event) => {
+  const m = event.data?.data();
+  if (!m || m.kind === 'game') return;
+  await sendToTeam(event.params.team, { type: 'chat', title: `${m.by || 'Team chat'}${m.role === 'staff' ? ' (Coach)' : ''}`, body: m.text, link: '#/chat', exceptUid: m.uid, tag: 'chat' });
+});
+
+// Game alerts from the scorer's phone: first pitch, inning scores, final, messages from the game
+exports.notifyGame = onDocumentCreated('teams/{team}/gameUpdates/{id}', async (event) => {
   const m = event.data?.data();
   if (!m) return;
   const team = event.params.team;
   const name = await teamName(team);
-  if (m.kind === 'game') {
-    const inning = /^End of/.test(m.title || '');
-    await sendToTeam(team, {
-      type: inning ? 'innings' : 'games',
-      title: `${name}: ${m.title || 'Game update'}`,
-      body: m.text,
-      link: `#/game/${m.gameId}/${m.link || 'score'}`,
-      exceptUid: m.uid,
-      tag: `game-${m.gameId}`,
-    });
-  } else {
-    await sendToTeam(team, { type: 'chat', title: `${m.by || 'Team chat'}${m.role === 'staff' ? ' (Coach)' : ''}`, body: m.text, link: '#/chat', exceptUid: m.uid, tag: 'chat' });
-  }
+  const inning = /^End of/.test(m.title || '');
+  await sendToTeam(team, {
+    type: inning ? 'innings' : 'games',
+    title: `${name}: ${m.title || 'Game update'}`,
+    body: m.text,
+    link: `#/game/${m.gameId}/${m.link || 'score'}`,
+    exceptUid: m.uid,
+    tag: `game-${m.gameId}`,
+  });
 });
 
 // ── schedule changes ──────────────────────────────────────────────────────

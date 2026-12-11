@@ -42,12 +42,14 @@ export async function postMessage(text, extra = {}) {
   await S.store.put('messages', extra.id || newId(), msg, { merge: false });
 }
 
-// Game updates posted by the scorer's phone. Fixed ids so a second scorer or a redo
-// never posts the same update twice.
+// Game updates from the scorer's phone. They are NOT shown in the team chat (the chat
+// is for people talking); they only trigger phone notifications for people who want
+// game alerts. Fixed ids so a second scorer or a redo never sends the same alert twice.
 export function postGameUpdate(g, key, text, { force = false, ...extra } = {}) {
-  if (!isStaff() || (!gameUpdatesOn() && !force)) return;
+  if (!isStaff() || S.store.mode === 'demo') return;
+  void force;
   const id = `g_${g.id}_${key}`;
-  S.store.put('messages', id, { text, uid: S.session.uid, by: S.session.name || 'Scorekeeper', role: 'staff', at: Date.now(), kind: 'game', gameId: g.id, ...extra }, { merge: false }).catch((e) => console.warn('chat update', e));
+  S.store.put('gameUpdates', id, { text, uid: S.session.uid, by: S.session.name || 'Scorekeeper', role: 'staff', at: Date.now(), kind: 'game', gameId: g.id, ...extra }, { merge: false }).catch((e) => console.warn('chat update', e));
 }
 
 export function chatBanner() {

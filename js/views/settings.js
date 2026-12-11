@@ -54,8 +54,7 @@ export function settingsView(onSignOut) {
         <div class="panel stack">
           <label class="row between"><span><b>Parents can post</b><div class="small muted">Off means only coaches post; parents can still read.</div></span>
             <input type="checkbox" class="switch" .checked=${t.parentsCanPost !== false} @change=${(e) => guard(() => S.store.put('settings', 'team', { parentsCanPost: e.target.checked }), e.target.checked ? 'Parents can post' : 'Only coaches can post')}></label>
-          <label class="row between"><span><b>Game updates in chat</b><div class="small muted">First pitch, the score after each inning, and the final with the recap headline.</div></span>
-            <input type="checkbox" class="switch" .checked=${t.chatGameUpdates !== false} @change=${(e) => guard(() => S.store.put('settings', 'team', { chatGameUpdates: e.target.checked }), 'Saved')}></label>
+          <p class="small muted" style="margin:0">The chat is just for people. Game alerts (first pitch, final score, messages from a game) go out as phone notifications instead, for anyone who turns them on.</p>
         </div>
 
         <div class="section-h"><h2><span class="slant">Calendar link</span></h2></div>
