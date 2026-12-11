@@ -25,7 +25,7 @@ export function homeView() {
       <div class="when" style="margin-top:12px"><span class="slant">${relDay(nextEv.date)}</span></div>
       <div class="what">${eventTitle(nextEv)}</div>
       <div class="meta">${nextEv.start ? fmtTime(nextEv.start) : 'Time TBD'}${nextEv.location ? ` at ${nextEv.location}` : ''}${n > 1 ? `, ${fmtDate(nextEv.date, { month: 'short', day: 'numeric' })}` : ''}</div>
-      ${!isStaff() && mine.length ? html`<div style="margin-top:14px;background:rgba(255,255,255,.96);color:var(--ink);border-radius:12px;padding:8px 10px">
+      ${mine.length ? html`<div style="margin-top:14px;background:rgba(255,255,255,.96);color:var(--ink);border-radius:12px;padding:8px 10px">
         ${mine.map((pid) => html`<div class="row between" style="padding:4px 0"><div class="row">${jersey(player(pid).number)}<b>${player(pid).first}</b></div>${rsvpButtons(nextEv.id, pid)}</div>`)}</div>` : nothing}
       ${isStaff() ? html`<div style="margin-top:14px;max-width:60%">${availBar(a)}<div class="small" style="margin-top:6px;color:#dbe6f7">${availText(a)}</div></div>` : nothing}
       <div class="row" style="margin-top:14px"><button class="btn ghost sm" @click=${() => openEvent(nextEv.id)}>Details${isStaff() ? ' and availability' : ''}</button></div>

@@ -47,12 +47,12 @@ export function teamView() {
   return html`
     ${appbar('Roster')}
     <main class="page">
-      ${!staff ? html`<p class="muted" style="margin:0 0 12px">Tap <b>Follow</b> on your player to mark their availability for games and practices.</p>` : nothing}
+      <p class="muted" style="margin:0 0 12px">Tap <b>Follow</b> on your own child to mark their availability for games and practices.${staff ? ' Coaches with a child on the team can follow too.' : ''}</p>
       ${players.length ? html`<div class="list">${players.map((p) => html`<div class="item">
         <a href="#/player/${p.id}" class="row grow" style="text-decoration:none;color:inherit;min-width:0">${jersey(p.number)}
           <span class="grow" style="min-width:0"><b>${pName(p)}</b><div class="small muted">${(p.positions || []).join(', ') || 'No positions set'}${p.bats ? `, B/T ${p.bats}/${p.throws || 'R'}` : ''}</div></span></a>
-        ${staff ? html`<button class="icon-btn" aria-label="Edit ${pName(p)}" @click=${() => playerForm(p)}>${icon.edit}</button>`
-          : html`<button class="chip sm ${mine.has(p.id) ? 'on' : ''}" @click=${() => toggleMine(p.id)}>${mine.has(p.id) ? 'Following' : 'Follow'}</button>`}
+        <button class="chip sm ${mine.has(p.id) ? 'on' : ''}" @click=${() => toggleMine(p.id)}>${mine.has(p.id) ? 'Following' : 'Follow'}</button>
+        ${staff ? html`<button class="icon-btn" aria-label="Edit ${pName(p)}" @click=${() => playerForm(p)}>${icon.edit}</button>` : nothing}
       </div>`)}</div>`
       : html`<div class="panel empty"><h3>No players yet</h3><p>${staff ? 'Add your roster to build lineups and track stats.' : 'Your coach hasn’t added the roster yet.'}</p>${staff ? html`<button class="btn" @click=${() => playerForm(null)}>${icon.plus}Add first player</button>` : nothing}</div>`}
       ${staff && inactive.length ? html`<div class="section-h"><h2><span class="slant">Inactive</span></h2></div>

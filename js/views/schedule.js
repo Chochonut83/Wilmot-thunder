@@ -76,7 +76,7 @@ export function openEvent(id) {
             : isStaff() ? html`<button class="btn block" @click=${async () => { const gid = await startGameFromEvent(e); if (gid) { closeSheet(); nav(`#/game/${gid}/us`); } }}>${icon.diamond}Set up lineups for this game</button>` : nothing}
         </div>` : nothing}
 
-        ${mine.length && !isStaff() ? html`<h4>Your player${mine.length > 1 ? 's' : ''}</h4>
+        ${mine.length ? html`<h4>Your player${mine.length > 1 ? 's' : ''}</h4>
           ${mine.map((pid) => { const p = player(pid); const r = rsvpOf(e.id, pid); return html`<div class="row between" style="padding:6px 0">
             <div class="row">${jersey(p.number)}<b>${p.first}</b></div>${rsvpButtons(e.id, pid)}</div>
             <input class="in" style="margin:4px 0 8px;min-height:40px" placeholder="Add a note for the coach (optional)" .value=${r?.note || ''} @change=${(ev) => setRsvp(e.id, pid, r?.status || 'yes', ev.target.value)}>`; })}` : nothing}
