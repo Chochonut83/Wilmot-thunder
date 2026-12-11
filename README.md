@@ -12,6 +12,7 @@ Scorekeeping, live games, stats, schedule and availability for the Wilmot Thunde
 - **Opponents**: each team's logo, colour, roster and last lineup; their lineup fills in automatically next time. Rosters can be imported from a photo or screenshot.
 - **Game recap**: written automatically when a game ends, with key plays, big innings, player of the game and standouts. Shareable to the team chat.
 - **Live feel**: runners move base to base, the ball flies to where it was hit, an end-of-half pop-up shows the score, and the screen switches to a light scheme in the opponent's colour while they bat.
+- **Team chat**: coaches and parents message the whole team; game updates (first pitch, score after each inning, final) and game messages post there automatically. Staff can turn off parent posting.
 - **Calendar export**: download an .ics file, or add events to Google Calendar.
 
 ## How it's built

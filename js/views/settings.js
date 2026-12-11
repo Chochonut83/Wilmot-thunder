@@ -45,6 +45,14 @@ export function settingsView(onSignOut) {
             <button class="btn" ?disabled=${v.newCodes.staff === v.codes?.staff && v.newCodes.parent === v.codes?.parent} @click=${saveCodes}>Save codes</button>` : html`<p class="muted">Loading…</p>`}
         </div>
 
+        <div class="section-h"><h2><span class="slant">Team chat</span></h2></div>
+        <div class="panel stack">
+          <label class="row between"><span><b>Parents can post</b><div class="small muted">Off means only coaches post; parents can still read.</div></span>
+            <input type="checkbox" class="switch" .checked=${t.parentsCanPost !== false} @change=${(e) => guard(() => S.store.put('settings', 'team', { parentsCanPost: e.target.checked }), e.target.checked ? 'Parents can post' : 'Only coaches can post')}></label>
+          <label class="row between"><span><b>Game updates in chat</b><div class="small muted">First pitch, the score after each inning, and the final with the recap headline.</div></span>
+            <input type="checkbox" class="switch" .checked=${t.chatGameUpdates !== false} @change=${(e) => guard(() => S.store.put('settings', 'team', { chatGameUpdates: e.target.checked }), 'Saved')}></label>
+        </div>
+
         <div class="section-h"><h2><span class="slant">Game defaults</span></h2></div>
         <div class="panel">
           <div class="grid2">

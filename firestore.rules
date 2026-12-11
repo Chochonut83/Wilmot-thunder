@@ -65,6 +65,23 @@ service cloud.firestore {
         allow delete: if isStaff(t);
       }
 
+      // Team chat. Everyone signed in to the team can read. Members post as themselves;
+      // parents only while staff allow it. Game updates come from staff (the scorer).
+      // Authors can delete their own messages; staff can delete any.
+      match /messages/{msgId} {
+        allow read: if isMember(t);
+        allow create: if isMember(t)
+          && request.resource.data.uid == request.auth.uid
+          && request.resource.data.text is string
+          && request.resource.data.text.size() > 0
+          && request.resource.data.text.size() <= 2000
+          && (isStaff(t) || (request.resource.data.kind == 'user'
+              && (!exists(/databases/$(database)/documents/teams/$(t)/settings/team)
+                  || get(/databases/$(database)/documents/teams/$(t)/settings/team).data.get('parentsCanPost', true) != false)));
+        allow update: if isStaff(t);
+        allow delete: if isStaff(t) || (isMember(t) && resource.data.uid == request.auth.uid);
+      }
+
       match /{col}/{docId} {
         allow read: if isMember(t) && col in ['players', 'events', 'games', 'opponents', 'settings'];
         allow write: if isStaff(t) && col in ['players', 'events', 'games', 'opponents', 'settings'];

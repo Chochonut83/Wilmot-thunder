@@ -10,11 +10,14 @@ import { statsView, playerView } from './views/stats.js';
 import { teamView } from './views/team.js';
 import { settingsView } from './views/settings.js';
 import { opponentsView, opponentView } from './views/opponents.js';
+import { chatView, onMessages, chatBanner, resetChat } from './views/chat.js';
 
 let unsubs = [];
 function subscribe() {
   unsubs.forEach((u) => u());
   unsubs = COLLECTIONS.filter((c) => c !== 'members' || isStaff()).map((c) => S.store.watch(c, (list) => { S.data[c] = list; render(); }));
+  resetChat();
+  unsubs.push(S.store.watchRecent('messages', 'at', 300, onMessages));
 }
 function onJoined() { S.ui.view = {}; subscribe(); if (!location.hash) location.hash = '#/home'; render(); }
 async function signOut() {
@@ -49,6 +52,7 @@ function page() {
     case 'team': return teamView();
     case 'settings': return settingsView(signOut);
     case 'opponents': return opponentsView();
+    case 'chat': return chatView();
     case 'opponent': return opponentView(r.params[0]);
     default: return homeView();
   }
@@ -60,7 +64,7 @@ function view() {
   if (!S.session) return html`${S.ui.setup ? setupView(onJoined) : loginView(onJoined)}${chrome()}`;
   const needsPick = !isStaff() && !(S.session.players || []).length && !S.ui.skipPick && S.data.players.length && !localStorage.getItem('wt-skip-pick');
   if (needsPick) return html`${pickPlayersView(() => { localStorage.setItem('wt-skip-pick', '1'); })}${chrome()}`;
-  return html`<div class="shell">${page()}</div>${chrome()}`;
+  return html`<div class="shell">${page()}</div>${chatBanner()}${chrome()}`;
 }
 
 async function start() {

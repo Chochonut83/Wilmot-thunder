@@ -70,6 +70,11 @@ function demoStore() {
       subs.get(col).add(cb); cb(list(col));
       return () => subs.get(col).delete(cb);
     },
+    // Newest n docs of a collection, oldest first
+    watchRecent(col, field, n, cb) {
+      const wrap = (all) => cb([...all].sort((a, b) => (a[field] || 0) - (b[field] || 0)).slice(-n));
+      return api.watch(col, wrap);
+    },
     watchDoc(col, id, cb) {
       const k = `${col}/${id}`;
       if (!docSubs.has(k)) docSubs.set(k, new Set());
@@ -174,6 +179,10 @@ async function firebaseStore() {
     },
     watch(col, cb) {
       return fsM.onSnapshot(colRef(col), (snap) => cb(snap.docs.map((d) => ({ id: d.id, ...d.data() }))), (err) => console.warn(col, err.code));
+    },
+    watchRecent(col, field, n, cb) {
+      const q = fsM.query(colRef(col), fsM.orderBy(field, 'desc'), fsM.limit(n));
+      return fsM.onSnapshot(q, (snap) => cb(snap.docs.map((d) => ({ id: d.id, ...d.data() })).reverse()), (err) => console.warn(col, err.code));
     },
     watchDoc(col, id, cb) {
       return fsM.onSnapshot(docRef(col, id), (d) => cb(d.exists() ? { id: d.id, ...d.data() } : null));

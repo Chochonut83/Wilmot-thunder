@@ -8,6 +8,7 @@ import { noteGame, closePop } from '../fx.js';
 import { badgeFor, oppOf, oppColor, inkOn, textTone } from '../teams.js';
 import { buildRecap, recapText } from '../recap.js';
 import { photoButtons, rosterImportSheet } from './rosterimport.js';
+import { postGameUpdate } from './chat.js';
 
 const BASE_LABEL = { 0: 'Out', 1: '1B', 2: '2B', 3: '3B', 4: 'Home' };
 export const RUN_OPTS = [0, 3, 4, 5, 6, 7, 8, 10];
@@ -49,6 +50,23 @@ function afterChecks(before, after, g) {
   void t; void pc; void was; void nm;
   if (after.feed.slice(before.feed.length).some((f) => f.kind === 'half-end' && /^Run limit/.test(f.text))) toast('Run limit reached. Side retired.');
   if (!before.over && after.over) toast(`${after.innings} innings complete. End the game, or keep playing if there's time.`);
+  chatUpdates(before, after, g);
+}
+
+// Score updates for the team chat: first pitch, after each full inning, final.
+function chatUpdates(before, after, g) {
+  const t = team();
+  const line = (s) => `${t.name} ${s.R.us}, ${g.opponent} ${s.R.them}`;
+  if (!(g.log || []).length) return;
+  if (before.feed.length === 0 && after.feed.length > 0 && g.status !== 'final') {
+    postGameUpdate(g, 'start', `First pitch! ${t.name} ${g.homeAway === 'away' ? 'at' : 'vs'} ${g.opponent} is under way. Follow along live in the app.`, { title: 'Game on' });
+  }
+  for (const f of after.feed.slice(before.feed.length)) {
+    if (f.kind !== 'half-end' || f.half !== 1) continue;
+    const runs = (side) => after.line[side][f.inning - 1] || 0;
+    const scoredBits = ['us', 'them'].filter((sd) => runs(sd)).map((sd) => `${sd === 'us' ? 'Thunder' : g.opponent} scored ${runs(sd)}`);
+    postGameUpdate(g, `inn${f.inning}`, `After ${f.inning} inning${f.inning === 1 ? '' : 's'}: ${line(after)}.${scoredBits.length ? ` ${scoredBits.join(', ')} in the ${ordinal(f.inning)}.` : ''}`, { title: `End of the ${ordinal(f.inning)}` });
+  }
 }
 
 // ── page ──────────────────────────────────────────────────────────────────
@@ -467,6 +485,10 @@ function assignSheet(g, s, side, pos, live) {
 // ── game menu ─────────────────────────────────────────────────────────────
 function endGame(g) {
   saveLog(g, g.log || [], { status: 'final' });
+  try {
+    const r = buildRecap({ ...g, status: 'final' }, stateOf(g));
+    postGameUpdate(g, 'final', `${r.headline}. ${r.story[0]}`, { title: 'Final', link: 'box' });
+  } catch (e) { console.warn(e); }
   toast('Game final. Your recap is ready.');
   nav(`#/game/${g.id}/box`);
 }
@@ -493,8 +515,13 @@ function noteSheet(g) {
   const st = { text: '' };
   openSheet({
     title: 'Post message',
-    body: () => html`<label class="field"><span>Shows in the play-by-play for everyone following the game</span><textarea class="in" rows="3" .value=${st.text} @input=${(e) => { st.text = e.target.value; }} placeholder="e.g. Rain delay, resuming in 20 minutes"></textarea></label>`,
-    foot: () => html`<button class="btn block" @click=${() => { if (!st.text.trim()) return; closeSheet(); push(g, { t: 'note', text: st.text.trim() }); }}>Post</button>`,
+    body: () => html`<label class="field"><span>Shows in the play-by-play and the team chat</span><textarea class="in" rows="3" .value=${st.text} @input=${(e) => { st.text = e.target.value; }} placeholder="e.g. Rain delay, resuming in 20 minutes"></textarea></label>`,
+    foot: () => html`<button class="btn block" @click=${() => {
+      if (!st.text.trim()) return; closeSheet();
+      const at = Date.now();
+      push(g, { t: 'note', text: st.text.trim() });
+      postGameUpdate(g, `note${at}`, st.text.trim(), { title: 'Message from the game', force: true });
+    }}>Post</button>`,
   });
 }
 function editGameSheet(g) {

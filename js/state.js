@@ -9,7 +9,7 @@ export const S = {
   store: null,
   session: null,
   ready: false,
-  data: { players: [], events: [], games: [], rsvps: [], opponents: [], members: [], settings: [] },
+  data: { players: [], events: [], games: [], rsvps: [], opponents: [], members: [], settings: [], messages: [] },
   route: { name: 'home', params: {} },
   ui: { sheet: null, toast: null, redo: {}, view: {} },
 };

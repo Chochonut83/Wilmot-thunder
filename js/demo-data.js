@@ -128,5 +128,10 @@ export function seedDemo() {
     codes: { staff: 'STAFF', parent: 'PARENT' },
     team: {},
     players, opponents, events, games, rsvps, members: {}, settings: {},
+    messages: {
+      m1: { text: 'Great hustle tonight, everyone. Practice Saturday at 10, bring water and your gloves.', uid: 'demo-coach', by: 'Coach Dave', role: 'staff', kind: 'user', at: Date.now() - 86400000 * 2 },
+      m2: { text: 'Thanks coach! Liam will be there.', uid: 'demo-p1', by: 'Sarah Henhoeffer', role: 'parent', kind: 'user', at: Date.now() - 86400000 * 2 + 600000 },
+      m3: { text: 'Anyone able to drive to Elmira next week? We have room for one more.', uid: 'demo-p2', by: 'Mike Martin', role: 'parent', kind: 'user', at: Date.now() - 3600000 * 5 },
+    },
   };
 }

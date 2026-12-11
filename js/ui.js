@@ -38,6 +38,7 @@ export const icon = {
   bat: I(svg`<path d="M20.5 3.5c-1-1-2.4-.6-3.6.6L8 13l3 3 8.9-8.9c1.2-1.2 1.6-2.6.6-3.6z"/><path d="m8 13-4.5 4.5a1.4 1.4 0 0 0 2 2L10 15"/>`),
   camera: I(svg`<path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/>`),
   image: I(svg`<rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="9" cy="10" r="2"/><path d="m21 16-5-5-9 9"/>`),
+  send: I(svg`<path d="M4 12 20 4l-6 16-3-7z"/><path d="m11 13 9-9"/>`),
   share: I(svg`<path d="M12 3v12M7 8l5-5 5 5"/><path d="M5 13v7h14v-7"/>`),
   runner: I(svg`<circle cx="14" cy="4.5" r="2"/><path d="m7 21 3-6 3 2v5M5 11l3-3h5l3 4 3 1M10 15l2-6"/>`),
 };
@@ -73,10 +74,12 @@ export function tabbar(active, dark = false) {
     ['home', '#/home', 'Home', icon.home],
     ['schedule', '#/schedule', 'Schedule', icon.cal],
     ['games', '#/games', 'Games', icon.diamond],
+    ['chat', '#/chat', 'Chat', icon.msg],
     ['stats', '#/stats', 'Stats', icon.chart],
     ['team', '#/team', 'Team', icon.users],
   ];
-  return html`<nav class="tabbar ${dark ? 'dark' : ''}" aria-label="Main">${tabs.map(([k, href, label, ic]) => html`<a href=${href} class=${active === k ? 'on' : ''} aria-current=${active === k ? 'page' : 'false'}>${ic}<span>${label}</span></a>`)}</nav>`;
+  const unread = S.ui.unread || 0;
+  return html`<nav class="tabbar ${dark ? 'dark' : ''}" aria-label="Main">${tabs.map(([k, href, label, ic]) => html`<a href=${href} class=${active === k ? 'on' : ''} aria-current=${active === k ? 'page' : 'false'}>${ic}<span>${label}</span>${k === 'chat' && unread && active !== 'chat' ? html`<i class="badge" aria-label="${unread} unread">${unread > 99 ? '99+' : unread}</i>` : nothing}</a>`)}</nav>`;
 }
 
 export const playerLabel = (id) => { const p = player(id); return p ? `#${p.number ?? ''} ${p.first} ${p.last}` : ''; };
