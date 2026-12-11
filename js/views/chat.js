@@ -1,5 +1,5 @@
 // Team chat: messages from staff and parents, plus automatic game updates.
-import { html, nothing, S, render, isStaff, toast, guard, team, game as getGame, afterRender, nav } from '../state.js';
+import { html, nothing, S, render, isStaff, toast, guard, team, game as getGame, afterRender, nav, openSheet, closeSheet } from '../state.js';
 import { appbar, tabbar, icon } from '../ui.js';
 import { newId } from '../store.js';
 import { badgeFor } from '../teams.js';
@@ -58,6 +58,27 @@ export function chatBanner() {
     ${icon.msg}<span class="grow"><b>${m.kind === 'game' ? 'Game update' : m.by}</b><span>${m.text}</span></span></a>`;
 }
 
+// Staff: clear the chat, or just part of it
+function clearSheet() {
+  const DAY = 86400000;
+  const run = async (label, match) => {
+    if (!confirm(`${label}? This removes them for everyone and can't be undone.`)) return;
+    closeSheet();
+    const n = await guard(() => S.store.clear('messages', match));
+    if (n != null) toast(n ? `${n} message${n === 1 ? '' : 's'} deleted` : 'Nothing to delete');
+  };
+  const item = (label, note, fn, cls = '') => html`<button class=${cls} @click=${fn}><span class="ico">${icon.trash}</span><span class="grow">${label}<div class="tiny muted">${note}</div></span></button>`;
+  openSheet({
+    title: 'Clear chat',
+    body: () => html`<div class="menu">
+      ${item('Delete game updates', 'First pitch, inning scores and finals. People\'s messages stay.', () => run('Delete all game updates', (m) => m.kind === 'game'))}
+      ${item('Delete messages older than 30 days', 'Keeps the last month of conversation.', () => run('Delete messages older than 30 days', (m) => (m.at || 0) < Date.now() - 30 * DAY))}
+      ${item('Delete everything', 'Empties the team chat for everyone.', () => run('Delete every message in the team chat', () => true), 'accent')}
+    </div>
+    <p class="tiny muted" style="margin-bottom:0">To delete one message, tap it in the chat, then tap Delete.</p>`,
+  });
+}
+
 const dayLabel = (ts) => {
   const d = new Date(ts); const t = new Date(); t.setHours(0, 0, 0, 0);
   const diff = Math.round((new Date(d).setHours(0, 0, 0, 0) - t) / 86400000);
@@ -91,7 +112,8 @@ export function chatView() {
   let lastDay = '';
   let lastBy = null;
   return html`
-    ${appbar('Team chat')}
+    ${appbar('Team chat', { actions: isStaff() && msgs.length ? html`<button class="icon-btn" aria-label="Clear chat" title="Clear chat" @click=${clearSheet}>${icon.trash}</button>` : nothing })}
+    ${isStaff() && msgs.length && !v.hintSeen ? html`<p class="tiny muted chat-hint">Coaches can tap any message to delete it.</p>` : nothing}
     <main class="page chat-page">
       ${msgs.length ? nothing : html`<div class="panel empty"><h3>Say hi to the team</h3><p>Messages here go to everyone on the team. Game updates post here automatically.</p></div>`}
       <div class="chat-list">
@@ -115,7 +137,7 @@ export function chatView() {
             <div class="msg ${mine ? 'mine' : ''} ${cont ? 'cont' : ''}" @click=${() => { v.sel = sel ? null : m.id; render(); }}>
               ${!mine && !cont ? html`<div class="who">${m.by}${m.role === 'staff' ? html`<span class="role">Coach</span>` : nothing}</div>` : nothing}
               <div class="bubble">${linkify(m.text)}</div>
-              ${sel ? html`<div class="meta">${timeLabel(m.at)}${canDel ? html` <button class="link-btn" @click=${(e) => { e.stopPropagation(); remove(m); }}>Delete</button>` : nothing}</div>` : nothing}
+              ${sel ? html`<div class="meta">${timeLabel(m.at)}${canDel ? html`<button class="del-pill" @click=${(e) => { e.stopPropagation(); remove(m); }}>${icon.trash}Delete</button>` : nothing}</div>` : nothing}
             </div>`;
         })}
         <div class="chat-end"></div>

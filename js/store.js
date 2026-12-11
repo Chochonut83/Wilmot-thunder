@@ -97,6 +97,12 @@ function demoStore() {
     },
     async add(col, data) { const id = uid(); await api.put(col, id, data, { merge: false }); return id; },
     async remove(col, id) { delete db[col]?.[id]; persist(); emit(col, id); },
+    // Delete every doc in a collection that passes keep === false
+    async clear(col, match = () => true) {
+      let n = 0;
+      for (const [id, d] of Object.entries(db[col] || {})) if (match({ id, ...d })) { delete db[col][id]; n++; }
+      persist(); emit(col); return n;
+    },
     async batch(ops) { for (const op of ops) { if (op.remove) delete db[op.col][op.id]; else { db[op.col] ||= {}; db[op.col][op.id] = { ...(op.merge === false ? {} : db[op.col][op.id] || {}), ...clean(op.data) }; } } persist(); emitAll(); },
     async getCodes() { return { ...db.codes }; },
     async setCodes(codes) { db.codes = { ...db.codes, ...codes }; persist(); },
@@ -225,6 +231,16 @@ async function firebaseStore() {
     async put(col, id, data, { merge = true } = {}) { await fsM.setDoc(docRef(col, id), clean(data), { merge }); return id; },
     async add(col, data) { const ref = fsM.doc(colRef(col)); await fsM.setDoc(ref, clean(data)); return ref.id; },
     async remove(col, id) { await fsM.deleteDoc(docRef(col, id)); },
+    async clear(col, match = () => true) {
+      const snap = await fsM.getDocs(colRef(col));
+      const ids = snap.docs.filter((d) => match({ id: d.id, ...d.data() })).map((d) => d.id);
+      for (let i = 0; i < ids.length; i += 400) {
+        const b = fsM.writeBatch(fs);
+        for (const id of ids.slice(i, i + 400)) b.delete(docRef(col, id));
+        await b.commit();
+      }
+      return ids.length;
+    },
     async batch(ops) {
       for (let i = 0; i < ops.length; i += 400) {
         const b = fsM.writeBatch(fs);
