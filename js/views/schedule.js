@@ -1,7 +1,8 @@
 import { html, nothing, S, render, nav, isStaff, toast, guard, openSheet, closeSheet, event as getEvent, roster, pName, player, fmtDate, fmtTime, relDay, today, parseDate, typeLabel, team, game as getGame } from '../state.js';
 import { appbar, tabbar, icon, jersey, seg } from '../ui.js';
 import { newId } from '../store.js';
-import { startGameFromEvent } from './games.js';
+import { startGameFromEvent, ensureOpponent } from './games.js';
+import { opponentPicker } from './opponentpicker.js';
 import { FUNCTIONS_BASE, TEAM } from '../config.js';
 
 // ── RSVP helpers ──────────────────────────────────────────────────────────
@@ -110,7 +111,8 @@ export function eventForm(existing, preset = {}) {
   const st = { type: 'game', homeAway: 'home', date: S.ui.view.selDay || today(), start: '18:30', end: '20:00', title: '', opponent: '', location: '', notes: '', repeatUntil: '', ...preset, ...(existing || {}) };
   const save = async () => {
     if (!st.date) return toast('Pick a date.', 'warn');
-    if (st.type === 'game' && !st.opponent.trim()) return toast('Add the opponent name.', 'warn');
+    if (st.type === 'game' && !(st.opponent || '').trim()) return toast('Choose the opponent, or add a new team.', 'warn');
+    if (st.type === 'game') await guard(() => ensureOpponent(st.opponent));
     const base = { type: st.type, date: st.date, start: st.start || '', end: st.end || '', location: st.location.trim(), notes: st.notes.trim(), title: st.title.trim() || null, opponent: st.type === 'game' ? st.opponent.trim() : null, homeAway: st.type === 'game' ? st.homeAway : null };
     if (existing) {
       await guard(() => S.store.put('events', existing.id, base), 'Event saved');
@@ -128,8 +130,7 @@ export function eventForm(existing, preset = {}) {
       <h4>Type</h4>
       <div class="chips" style="margin-bottom:16px">${['game', 'practice', 'tournament', 'other'].map((t) => html`<button class="chip ${st.type === t ? 'on' : ''}" @click=${() => { st.type = t; render(); }}>${typeLabel[t]}</button>`)}</div>
       ${st.type === 'game' ? html`
-        ${f('opponent', 'Opponent', 'text', { ph: 'e.g. Elmira Eagles', list: 'opp-list' })}
-        <datalist id="opp-list">${S.data.opponents.map((o) => html`<option value=${o.name}></option>`)}</datalist>
+        ${opponentPicker(st)}
         <div style="margin-bottom:14px">${seg([['home', 'Home'], ['away', 'Away']], st.homeAway, (v) => { st.homeAway = v; render(); })}</div>`
         : f('title', 'Title', 'text', { ph: st.type === 'practice' ? 'Practice' : 'e.g. Team photos' })}
       ${f('date', 'Date', 'date')}

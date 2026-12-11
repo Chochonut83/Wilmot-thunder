@@ -1,6 +1,6 @@
 // Network-first service worker: always tries for fresh files, falls back to the
 // last copy so the app still opens at a field with no signal.
-const CACHE = 'thunder-v3';
+const CACHE = 'thunder-v4';
 self.addEventListener('install', () => self.skipWaiting());
 self.addEventListener('activate', (e) => e.waitUntil(self.clients.claim()));
 self.addEventListener('fetch', (e) => {
@@ -23,8 +23,8 @@ self.addEventListener('push', (e) => {
   const title = d.title || 'Wilmot Thunder';
   e.waitUntil(self.registration.showNotification(title, {
     body: d.body || '',
-    icon: 'assets/icon-192.png',
-    badge: 'assets/icon-192.png',
+    icon: 'assets/icon-192.png',      // full-colour Thunder icon inside the notification
+    badge: 'assets/badge-96.png',     // Android status bar: must be a white shape on transparent
     tag: d.tag || undefined,
     renotify: !!d.tag,
     data: { link: d.link || (p.fcmOptions && p.fcmOptions.link) || './' },

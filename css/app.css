@@ -639,3 +639,9 @@ input.switch:checked::after { transform: translateX(20px); }
   .teams .tbadge:not(.us) { height: 24px !important; width: 24px !important; }
   .teams .sc { font-size: 28px; min-width: 20px; }
 }
+.flabel { display: block; font-size: 14px; font-weight: 600; color: var(--ink-2); margin-bottom: 6px; }
+.opp-select { display: flex; gap: 10px; align-items: center; }
+.opp-select select.in { appearance: none; -webkit-appearance: none; padding-right: 36px; font-weight: 600;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%2344546B' stroke-width='2.4' stroke-linecap='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
+  background-repeat: no-repeat; background-position: right 12px center; background-size: 18px; }
+div.field { margin-bottom: 14px; }

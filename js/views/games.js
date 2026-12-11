@@ -3,6 +3,7 @@ import { appbar, tabbar, icon, seg } from '../ui.js';
 import { newId } from '../store.js';
 import { lineScore } from '../engine.js';
 import { badgeFor, abbrOf, oppOf, OPP_COLORS } from '../teams.js';
+import { opponentPicker } from './opponentpicker.js';
 
 export const sortedGames = () => [...S.data.games].sort((a, b) => (b.date + (b.time || '')).localeCompare(a.date + (a.time || '')));
 
@@ -13,7 +14,7 @@ export function gameResult(g) {
   return { us, them, res, s };
 }
 
-async function ensureOpponent(name) {
+export async function ensureOpponent(name) {
   const n = (name || '').trim();
   let o = S.data.opponents.find((x) => x.name.toLowerCase() === n.toLowerCase());
   if (o) return o;
@@ -76,7 +77,7 @@ export function newGameSheet() {
   const todays = S.data.events.filter((e) => e.type === 'game' && !e.gameId && e.date >= today()).sort((a, b) => a.date.localeCompare(b.date)).slice(0, 6);
   const st = { opponent: '', homeAway: 'home', date: today(), time: '', location: '', innings: t.innings || 7, runLimit: t.runLimit || 0, openLast: t.openLast !== false };
   const go = async (d) => {
-    if (!d.opponent?.trim()) return toast('Add the opponent name.', 'warn');
+    if (!d.opponent?.trim()) return toast('Choose the opponent, or add a new team.', 'warn');
     const id = await guard(() => createGame(d));
     if (id) { closeSheet(); nav(`#/game/${id}/us`); }
   };
@@ -85,8 +86,7 @@ export function newGameSheet() {
     body: () => html`
       ${todays.length ? html`<h4>From the schedule</h4><div class="list" style="margin-bottom:8px">${todays.map((e) => html`<button class="item" @click=${() => go({ eventId: e.id, opponent: e.opponent, date: e.date, time: e.start, location: e.location, homeAway: e.homeAway, innings: st.innings, runLimit: st.runLimit, openLast: st.openLast })}>
         <div class="grow"><b>${e.homeAway === 'away' ? '@' : 'vs'} ${e.opponent}</b><div class="small muted">${relDay(e.date)}${e.start ? `, ${fmtTime(e.start)}` : ''}</div></div>${icon.chev}</button>`)}</div><h4>Or set one up</h4>` : nothing}
-      <label class="field"><span>Opponent</span><input class="in" list="opp-list2" .value=${st.opponent} @input=${(e) => { st.opponent = e.target.value; }} placeholder="e.g. Elmira Eagles"></label>
-      <datalist id="opp-list2">${S.data.opponents.map((o) => html`<option value=${o.name}></option>`)}</datalist>
+      ${opponentPicker(st)}
       <div style="margin-bottom:14px">${seg([['home', 'We’re home'], ['away', 'We’re away']], st.homeAway, (v) => { st.homeAway = v; render(); })}</div>
       <div class="grid2"><label class="field"><span>Date</span><input class="in" type="date" .value=${st.date} @input=${(e) => { st.date = e.target.value; }}></label>
       <label class="field"><span>Start</span><input class="in" type="time" .value=${st.time} @input=${(e) => { st.time = e.target.value; }}></label></div>
