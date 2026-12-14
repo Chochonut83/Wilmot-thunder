@@ -1,6 +1,6 @@
 // Network-first service worker: always tries for fresh files, falls back to the
 // last copy so the app still opens at a field with no signal.
-const CACHE = 'thunder-v4';
+const CACHE = 'thunder-v5';
 self.addEventListener('install', () => self.skipWaiting());
 self.addEventListener('activate', (e) => e.waitUntil(self.clients.claim()));
 self.addEventListener('fetch', (e) => {

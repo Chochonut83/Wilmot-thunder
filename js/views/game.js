@@ -4,11 +4,12 @@ import { fieldSVG, nearestPos, sprayDots, sprayLegend } from '../field.js';
 import { POSITIONS, POS_NUM, NUM_POS, RESULTS, defaultMoves, ordinal, ipStr, batDerived, fmt3 } from '../engine.js';
 import { lineScoreTable } from './games.js';
 import { newId } from '../store.js';
-import { noteGame, closePop } from '../fx.js';
+import { noteGame, closePop, skipPop } from '../fx.js';
 import { badgeFor, oppOf, oppColor, inkOn, textTone } from '../teams.js';
 import { buildRecap, recapText } from '../recap.js';
 import { photoButtons, rosterImportSheet } from './rosterimport.js';
 import { postGameUpdate } from './chat.js';
+import { repeat } from '../../vendor/lit-html/directives/repeat.js';
 
 const BASE_LABEL = { 0: 'Out', 1: '1B', 2: '2B', 3: '3B', 4: 'Home' };
 export const RUN_OPTS = [0, 3, 4, 5, 6, 7, 8, 10];
@@ -98,13 +99,18 @@ function halfPopView(g) {
   const p = S.ui.halfPop;
   if (!p || p.gameId !== g.id) return nothing;
   const canUndo = isStaff() && g.status !== 'final' && (g.log || []).length === p.logLen;
-  return html`<div class="half-pop" role="status" aria-live="polite"><div class="card">
-    <h2><span class="slant">${p.title}</span></h2>
-    ${p.note ? html`<div class="note">${p.note}</div>` : nothing}
-    <div class="sc">${p.score.map(([n, r, side]) => html`<div>${badgeFor(side, g, 26)}<b>${r}</b></div>`)}</div>
-    <div class="line">${p.line}</div>
-    ${canUndo ? html`<button class="btn ghost sm" style="color:#cfe0ff;border-color:#2d4c7c" @click=${() => { closePop(); undo(g); }}>${icon.undo}Undo last play</button>` : nothing}
-  </div></div>`;
+  const undoBtn = canUndo ? html`<button class="btn ghost sm" style="color:#cfe0ff;border-color:#2d4c7c" @click=${(e) => { e.stopPropagation(); closePop(); undo(g); }}>${icon.undo}Undo last play</button>` : nothing;
+  // keyed by id so each pop-up animates in fresh, even two in a row
+  return repeat([p], (x) => x.id, (x) => html`<div class="half-pop" role="status" aria-live="polite"><div class="card ${x.kind} ${x.tone || ''}" style="--dur:${x.dur}ms" @click=${skipPop}>
+    ${x.kind === 'msg' ? html`
+      <h2><span class="slant">${x.title}</span></h2>
+      <div class="sub">${x.sub}</div>` : html`
+      <h2><span class="slant">${x.title}</span></h2>
+      ${x.note ? html`<div class="note">${x.note}</div>` : nothing}
+      <div class="sc">${x.score.map(([n, r, side]) => html`<div>${badgeFor(side, g, 26)}<b>${r}</b></div>`)}</div>
+      <div class="line">${x.line}</div>`}
+    ${undoBtn}
+  </div></div>`);
 }
 
 function scoreHeader(g, s, staff) {

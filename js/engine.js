@@ -225,7 +225,7 @@ function endPA(s, entry) {
   s.balls = 0; s.strikes = 0;
 }
 
-const limitApplies = (s) => !!s.runLimit && (s.inning < s.innings || !s.openLast);
+export const limitApplies = (s) => !!s.runLimit && (s.inning < s.innings || !s.openLast);
 function checkHalf(s) {
   s.halfFresh = false;
   const limitHit = limitApplies(s) && s.halfRuns >= s.runLimit;

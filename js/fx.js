@@ -2,7 +2,7 @@
 // was hit, the end-of-half pop-up and vibration. Plays for the scorer and for
 // everyone following live, whenever exactly one new event arrives.
 import { S, render, afterRender, reducedMotion, team } from './state.js';
-import { replay, ordinal } from './engine.js';
+import { replay, ordinal, limitApplies } from './engine.js';
 import { BASE_XY } from './field.js';
 
 const seen = {}; // gameId -> log length already shown
@@ -39,10 +39,30 @@ export function noteGame(g, s, opts) {
     afterRender(() => play(g, moves, loc, ev.play?.traj, opts.num));
     setTimeout(() => { if (S.ui.fxHide?.gameId === g.id) { S.ui.fxHide = null; render(); } }, dur + 30);
   }
-  if (halfEnded) {
-    const pop = halfPop(g, s, halfEnded);
-    setTimeout(() => showPop(pop), animate ? dur + 150 : 0);
+  // Pop-ups, shown one after another once the runners have finished moving
+  const pops = [];
+  const fresh = s.feed.slice(prev.feed.length);
+  const k = fresh.find((f) => f.kind === 'pa' && (f.result === 'K' || f.result === 'KL') && !/reaches on a dropped third strike/.test(f.text || ''));
+  if (k) pops.push({ kind: 'msg', tone: 'k', title: 'Strike 3', sub: 'Batter Is Out', dur: 2000 });
+  if (halfEnded) pops.push(halfPop(g, s, halfEnded));
+  else if (!s.over) {
+    const rem = limitReminder(prev, s);
+    if (rem) pops.push(rem);
   }
+  if (pops.length) {
+    pops.forEach((p, i) => Object.assign(p, { id: `${g.id}-${n}-${i}`, gameId: g.id, logLen: n }));
+    setTimeout(() => showPops(pops), animate ? dur + 150 : 0);
+  }
+}
+
+// "5th run is on 2nd base": one run short of the inning limit with a runner on.
+const leadBase = (s) => [3, 2, 1].find((b) => s.bases[b]) || 0;
+const oneShort = (s) => limitApplies(s) && s.halfRuns === s.runLimit - 1 && leadBase(s) > 0;
+function limitReminder(prev, s) {
+  if (!oneShort(s)) return null;
+  const sameHalf = prev.inning === s.inning && prev.half === s.half;
+  if (sameHalf && oneShort(prev) && leadBase(prev) === leadBase(s)) return null; // already told
+  return { kind: 'msg', tone: 'limit', title: `${ordinal(s.runLimit)} run is on ${ordinal(leadBase(s))} base`, sub: `Run limit is ${s.runLimit} this inning`, dur: 2600 };
 }
 
 function buzz(prev, s, halfEnded) {
@@ -151,19 +171,23 @@ function halfPop(g, s, f) {
   const inningRuns = s.line[side][f.inning - 1] || 0;
   const hits = s.feed.filter((x) => x.kind === 'pa' && x.inning === f.inning && x.half === f.half && ['1B', '2B', '3B', 'HR'].includes(x.result)).length;
   const limit = /^Run limit/.test(f.text);
+  const end = `End of the ${f.half ? 'bottom' : 'top'} of the ${ordinal(f.inning)}`;
   return {
-    gameId: g.id,
-    title: `End of the ${f.half ? 'bottom' : 'top'} of the ${ordinal(f.inning)}`,
-    note: limit ? 'Run limit reached' : '',
+    kind: 'half', dur: 3000, tone: limit ? 'limit' : '',
+    title: limit ? 'Inning Run Limit Reached' : end,
+    note: limit ? end : '',
     score: [[t.name, s.R.us, 'us'], [g.opponent, s.R.them, 'them']],
     line: `${inningRuns} run${inningRuns === 1 ? '' : 's'}, ${hits} hit${hits === 1 ? '' : 's'}, ${f.lob} left on base`,
-    logLen: g.log.length,
   };
 }
 let popTimer;
-function showPop(pop) {
-  S.ui.halfPop = pop; render();
+let queue = [];
+function showPops(list) { queue = list.slice(); nextPop(); }
+function nextPop() {
   clearTimeout(popTimer);
-  popTimer = setTimeout(() => { if (S.ui.halfPop === pop) { S.ui.halfPop = null; render(); } }, 3000);
+  const p = queue.shift() || null;
+  S.ui.halfPop = p; render();
+  if (p) popTimer = setTimeout(() => { if (S.ui.halfPop === p) nextPop(); }, p.dur);
 }
-export function closePop() { clearTimeout(popTimer); S.ui.halfPop = null; render(); }
+export function closePop() { queue = []; clearTimeout(popTimer); S.ui.halfPop = null; render(); }
+export const skipPop = () => nextPop();
