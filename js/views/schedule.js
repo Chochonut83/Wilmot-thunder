@@ -83,10 +83,9 @@ export function openEvent(id) {
             <input class="in" style="margin:4px 0 8px;min-height:40px" placeholder="Add a note for the coach (optional)" .value=${r?.note || ''} @change=${(ev) => setRsvp(e.id, pid, r?.status || 'yes', ev.target.value)}>`; })}` : nothing}
         ${!mine.length && !isStaff() ? html`<div class="demo-note" style="margin-top:16px">Pick your player on the Team tab to mark availability.</div>` : nothing}
 
-        <div class="row" style="margin-top:14px;gap:8px">
-          <a class="btn ghost sm grow" href=${googleLink(e)} target="_blank" rel="noopener">${icon.cal}Google Calendar</a>
-          <button class="btn ghost sm grow" @click=${() => downloadICS([e], `thunder-${e.date}.ics`)}>${icon.download}.ics file</button>
-        </div>
+        <button class="btn ghost block" style="margin-top:14px" @click=${() => exportSheet()}>${icon.cal}Add the team schedule to my calendar</button>
+        <p class="tiny muted" style="margin:6px 2px 0">Keeps itself up to date. Or save a copy of just this event, which won't change if the schedule does:
+          <a href=${googleLink(e)} target="_blank" rel="noopener">Google Calendar</a> or <a href="#" @click=${(ev) => { ev.preventDefault(); downloadICS([e], `thunder-${e.date}.ics`); }}>.ics file</a>.</p>
         <h4>Availability</h4>
         ${availBar(a)}<p class="small muted" style="margin:6px 0 10px">${availText(a)}</p>
         ${isStaff() ? html`<div class="list">${roster().map((p) => { const r = rsvpOf(e.id, p.id); return html`<div class="item" style="flex-wrap:wrap">
@@ -307,7 +306,7 @@ export function exportSheet() {
     body: () => html`
       <h4>Subscribe, and it updates itself</h4>
       ${calendarLink() ? html`
-        <p class="small muted" style="margin-top:0">Subscribe once and new games, changes and cancellations show up in your calendar automatically. Google Calendar checks for changes every few hours; Apple Calendar more often.</p>
+        <p class="small muted" style="margin-top:0">Subscribe once and new games, changes and cancellations show up in your calendar automatically. Google Calendar picks up changes within about a day (Google decides when); Apple Calendar is quicker. It appears as its own calendar called ${TEAM.name} ${TEAM.division}.</p>
         <div class="stack">
           <a class="btn block" href=${`https://calendar.google.com/calendar/r?cid=${encodeURIComponent(webcal(calendarLink()))}`} target="_blank" rel="noopener">${icon.cal}Subscribe in Google Calendar</a>
           <a class="btn ghost block" href=${webcal(calendarLink())}>${icon.cal}Subscribe on iPhone, iPad or Mac</a>
@@ -325,7 +324,7 @@ export function exportSheet() {
       <h4>Google Calendar, one event at a time</h4>
       <div class="list">${list().slice(0, 40).map((e) => html`<a class="item" href=${googleLink(e)} target="_blank" rel="noopener">
         <span class="grow"><b>${eventTitle(e)}</b><div class="small muted">${fmtDate(e.date)}${e.start ? `, ${fmtTime(e.start)}` : ''}</div></span><span class="chip sm">${icon.plus} Google</span></a>`)}</div>
-      <p class="tiny muted" style="margin-top:8px">Saved copies don't update on their own. If the schedule changes, add the changed events again.</p>`,
+      <p class="tiny muted" style="margin-top:8px">Saved copies don't update on their own. If the schedule changes or a game is cancelled, you'll need to change or delete the copy yourself.</p>`,
   });
 }
 
