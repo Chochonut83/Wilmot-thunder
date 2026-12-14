@@ -135,6 +135,14 @@ async function firebaseStore() {
     const off = authM.onAuthStateChanged(auth, (u) => { off(); res(u); });
   });
   const ensureUser = async () => auth.currentUser || (await authM.signInAnonymously(auth)).user;
+  // The calendar feed and notifications read the team's name from teamsPublic, written once at setup.
+  // When a coach opens the app, bring it in line with the app's settings if they've drifted.
+  const syncPublic = async () => {
+    const ref = fsM.doc(fs, 'teamsPublic', T);
+    const s = await fsM.getDoc(ref);
+    const d = s.exists() ? s.data() : {};
+    if (d.name !== TEAM.name || d.division !== TEAM.division) await fsM.setDoc(ref, { name: TEAM.name, division: TEAM.division }, { merge: true });
+  };
 
   const api = {
     mode: 'firebase',
@@ -149,6 +157,7 @@ async function firebaseStore() {
           if (snap.metadata && !snap.metadata.fromCache) break; // the server says: not a member
         } catch (e) { console.warn('member read', e.code || e); }
       }
+      if (api.session?.role === 'staff') syncPublic().catch((e) => console.warn('team name sync', e.code || e));
       return api.session;
     },
     async needsSetup() {
